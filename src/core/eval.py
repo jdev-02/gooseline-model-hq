@@ -1,11 +1,10 @@
-"""Evaluation primitives. Honors these hard requirements:
+"""Evaluation primitives. The house rules every model here is held to:
 
-- regression_report() is the standard output for any regression model
-  (adapted from an earlier project's report helper, changed to
-  return the figure for save_figure() instead of plt.show()).
+- regression_report() is the standard output for any regression fit, and
+  returns its figure for save_figure() rather than calling plt.show().
 - assert_no_leakage() trips a loud failure on RMSE=0 or R^2~=1.0.
-- For probabilistic outputs we add Brier score + reliability diagram,
-  which plain regression reporting does not cover but which a betting system requires.
+- Brier score + reliability diagram, because a model that outputs
+  probabilities has to be calibrated before any of them are trusted.
 """
 
 from __future__ import annotations
@@ -101,8 +100,8 @@ def assert_no_leakage(
 def classification_report_test_only(y_test, y_pred_test, class_names=None) -> str:
     """Print confusion matrix + report for the *test set* only.
 
-    Confusion matrices on training data are forbidden.
-    Function name encodes the rule.
+    Confusion matrices on training data are forbidden; the function name
+    encodes the rule.
     """
     cm = confusion_matrix(y_test, y_pred_test)
     fig, ax = plt.subplots(figsize=(5, 5))
@@ -116,7 +115,7 @@ def classification_report_test_only(y_test, y_pred_test, class_names=None) -> st
     return report
 
 
-# ---------- Probabilistic-output metrics (extension) ----------
+# ---------------------- Probabilistic-output metrics ----------------------
 
 
 def brier_score(y_true_binary: np.ndarray, p_pred: np.ndarray) -> float:

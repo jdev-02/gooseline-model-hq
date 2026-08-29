@@ -1,4 +1,4 @@
-"""Shared plotting configuration. Adapted from an earlier project's src/plotting.py.
+"""Shared plotting configuration.
 
 IEEE-style defaults but with text.usetex off by default since not every
 machine has a LaTeX install. Flip USE_TEX = True if you have one.
