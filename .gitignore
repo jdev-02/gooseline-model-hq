@@ -30,3 +30,7 @@ data/mlb/raw/boxscore/
 Thumbs.db
 .vscode/
 .idea/
+
+# Local-only records stay out of the repo.
+# They live outside this repo.
+data/mlb/bets/
