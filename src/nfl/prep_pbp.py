@@ -151,6 +151,88 @@ def refresh(season, cache_path="data/nfl/team_game_stats.csv", pbp_dir="pbp_cach
     return len(fresh)
 
 
+# ---- Style stats for the weather layer (#26) ------------------------------
+# Kept in their own file so team_game_stats.csv, its refresh() header check and
+# the margin model's inputs are untouched. These describe HOW a team plays, not
+# how well: how far downfield it throws, how pass-heavy it is against
+# expectation, how often it gives the ball away. Weather can only matter
+# through traits like these (rain and the run game, wind and deep passing).
+STYLE_PATH = "data/nfl/team_game_style.csv"
+STYLE_PBP_COLS = ["game_id", "season_type", "posteam", "defteam", "epa", "pass", "rush",
+                  "pass_attempt", "air_yards", "pass_oe", "fumble", "interception"]
+STYLE_COLS = ["off_air_ypa", "def_air_ypa", "off_pass_oe", "off_giveaway", "def_takeaway"]
+
+
+def season_team_game_style(season, pbp_dir="pbp_cache", force=False):
+    """One season of per-team-game style rows, or None if no data yet."""
+    fp = download_season(season, pbp_dir, force)
+    if fp is None:
+        return None
+    pbp = pd.read_parquet(fp, columns=STYLE_PBP_COLS)
+    pbp = pbp[pbp["season_type"] == "REG"]
+    plays = pbp[pbp["epa"].notna() & ((pbp["pass"] == 1) | (pbp["rush"] == 1))].copy()
+    if plays.empty:
+        return None
+    att = plays[(plays["pass_attempt"] == 1) & plays["air_yards"].notna()]
+    plays["giveaway"] = plays["fumble"].fillna(0) + plays["interception"].fillna(0)
+
+    def side(key, prefix):
+        a = att.groupby(["game_id", key])["air_yards"].mean().rename(f"{prefix}_air_ypa")
+        g = plays.groupby(["game_id", key])
+        cols = [a]
+        if prefix == "off":
+            cols += [g["pass_oe"].mean().rename("off_pass_oe"),
+                     g["giveaway"].mean().rename("off_giveaway")]
+        else:
+            cols += [g["giveaway"].mean().rename("def_takeaway")]
+        out = pd.concat(cols, axis=1).reset_index()
+        return out.rename(columns={key: "team"})
+
+    st = side("posteam", "off").merge(side("defteam", "def"), on=["game_id", "team"], how="outer")
+    return st[["game_id", "team"] + STYLE_COLS]
+
+
+def build_team_game_style(first_season=2010, last_season=None, out=STYLE_PATH,
+                          pbp_dir="pbp_cache", games_path="data/nfl/games.csv"):
+    """Full build. Seasons already downloaded are read from pbp_cache."""
+    last_season = last_season or latest_season(games_path)
+    frames = []
+    for season in range(first_season, last_season + 1):
+        # The newest season grows every week, so its cached parquet is the one
+        # copy that goes stale; always fetch it fresh.
+        got = season_team_game_style(season, pbp_dir, force=(season == last_season))
+        if got is None:
+            print(f"{season}: no play-by-play published, skipped")
+            continue
+        frames.append(got)
+        print(f"{season}: {len(got)} team-game style rows")
+    style = pd.concat(frames, ignore_index=True)
+    _write_style(style, out)
+    return style
+
+
+def refresh_style(season, out=STYLE_PATH, pbp_dir="pbp_cache"):
+    """Recompute one season and splice it in. Reuses the parquet refresh() just
+    downloaded, so the daily job pays for the download once."""
+    fresh = season_team_game_style(season, pbp_dir, force=False)
+    if fresh is None or fresh.empty:
+        print(f"{season}: no play-by-play for style yet, nothing to refresh")
+        return 0
+    old = pd.read_csv(out) if os.path.exists(out) else fresh.iloc[0:0]
+    old = old[~old["game_id"].str.startswith(f"{season}_")]
+    _write_style(pd.concat([old, fresh], ignore_index=True), out)
+    print(f"{season}: {len(fresh)} style rows; {out} refreshed")
+    return len(fresh)
+
+
+def _write_style(style, out):
+    # %.6g round-trips: re-reading and re-writing an untouched row gives the
+    # same text, so a refresh's diff shows only the games that arrived.
+    style = style.sort_values(["game_id", "team"]).reset_index(drop=True)
+    with open(out, "w", encoding="utf-8", newline="\n") as f:
+        style.to_csv(f, index=False, float_format="%.6g")
+
+
 def latest_season(games_path="games.csv"):
     """Newest season on the schedule, which is the one worth refreshing."""
     return int(pd.read_csv(games_path, usecols=["season"])["season"].max())
@@ -165,8 +247,17 @@ def main():
     ap.add_argument("--games", default="data/nfl/games.csv")
     ap.add_argument("--cache", default="data/nfl/team_game_stats.csv")
     ap.add_argument("--pbp-dir", default="pbp_cache")
+    ap.add_argument("--style", action="store_true",
+                    help="build data/nfl/team_game_style.csv (weather layer) from 2010")
+    ap.add_argument("--style-refresh-latest", action="store_true",
+                    help="splice the newest season into team_game_style.csv")
     args = ap.parse_args()
 
+    if args.style:
+        build_team_game_style(pbp_dir=args.pbp_dir, games_path=args.games)
+        return 0
+    if args.style_refresh_latest:
+        return refresh_style(latest_season(args.games), pbp_dir=args.pbp_dir)
     if args.refresh_latest:
         return refresh(latest_season(args.games), args.cache, args.pbp_dir)
     if args.refresh:
