@@ -82,3 +82,115 @@ def test_build_features_does_not_add_weather_to_the_margin_frame():
     out = build_features(games)
     assert not {"game_temp", "game_wind"} & set(out.columns)
     assert list(out["indoor"]) == [0, 1]
+
+
+# ---- Open-Meteo game-window weather (src/nfl/weather.py); no network ----
+import pytest  # noqa: E402
+
+from src.nfl import weather as wx  # noqa: E402
+
+
+def stadiums():
+    return pd.DataFrame({"stadium_id": ["OUT1", "OUT2", "DOME", "RETR"],
+                         "lat": [40.0, 41.0, 42.0, 43.0], "lon": [-74.0, -75.0, -76.0, -77.0],
+                         "roof_type": ["outdoor", "outdoor", "dome", "retractable"]}
+                        ).set_index("stadium_id")
+
+
+def test_kickoff_is_eastern_converted_to_utc_across_dst():
+    assert wx.kickoff_utc("2024-09-08", "13:00").isoformat() == "2024-09-08T17:00:00+00:00"
+    assert wx.kickoff_utc("2024-12-08", "13:00").isoformat() == "2024-12-08T18:00:00+00:00"
+    # A Sunday-night December game ends on Monday in UTC.
+    assert wx.kickoff_utc("2024-12-08", "20:20").isoformat() == "2024-12-09T01:20:00+00:00"
+    assert wx.kickoff_utc("2024-12-08", None).hour == 18     # missing time -> 13:00 ET
+
+
+def hourly(start, n, temp=40.0, precip=0.0, wind=10.0, gust=20.0):
+    idx = pd.date_range(start, periods=n, freq="h")
+    return pd.DataFrame({"temperature_2m": temp, "precipitation": precip,
+                         "wind_speed_10m": wind, "wind_gusts_10m": gust}, index=idx)
+
+
+def test_game_window_instants_and_accumulations():
+    h = hourly("2024-12-08 12:00", 12)
+    h["temperature_2m"] = np.arange(12, dtype=float)           # 12:00 -> 0 ... 23:00 -> 11
+    h["precipitation"] = np.arange(12, dtype=float) / 10
+    h["wind_gusts_10m"] = np.arange(12, dtype=float)
+    w = wx.game_window(h, pd.Timestamp("2024-12-08 18:20", tz="UTC"))
+    assert w["temp"] == pytest.approx((6 + 7 + 8 + 9) / 4)     # instants H..H+3
+    assert w["precip_mm"] == pytest.approx(0.7 + 0.8 + 0.9)    # hours ending H+1..H+3
+    assert w["gust"] == 9.0
+
+
+def test_game_window_none_when_source_has_no_data_yet():
+    h = hourly("2024-12-08 12:00", 12)
+    h.loc[h.index >= "2024-12-08 19:00", "precipitation"] = np.nan
+    assert wx.game_window(h, pd.Timestamp("2024-12-08 18:00", tz="UTC")) is None
+    assert wx.game_window(hourly("2024-12-08 00:00", 3), pd.Timestamp("2024-12-08 18:00", tz="UTC")) is None
+
+
+class FakeSession:
+    """Answers Open-Meteo-shaped JSON and records what was asked."""
+    def __init__(self):
+        self.calls = []
+
+    def get(self, url, params=None, timeout=None):
+        self.calls.append((url, dict(params)))
+        lats = params["latitude"].split(",")
+        idx = pd.date_range(params["start_date"], pd.Timestamp(params["end_date"]) + pd.Timedelta(hours=23), freq="h")
+        blocks = []
+        for k, _ in enumerate(lats):
+            n = len(idx)
+            blocks.append({"hourly": {"time": [t.strftime("%Y-%m-%dT%H:%M") for t in idx],
+                                      "temperature_2m": [30.0 + k] * n, "precipitation": [0.5 * k] * n,
+                                      "wind_speed_10m": [5.0] * n, "wind_gusts_10m": [9.0] * n}})
+
+        class R:
+            status_code = 200
+            def raise_for_status(self): pass
+            def json(self_inner): return blocks if len(blocks) > 1 else blocks[0]
+        return R()
+
+
+def test_weather_for_games_batches_a_gameday_and_skips_covered_and_neutral():
+    games = pd.DataFrame({
+        "game_id": ["a", "b", "c", "d", "e"],
+        "gameday": ["2024-12-08"] * 4 + ["2024-12-09"],
+        "gametime": ["13:00", "20:20", "13:00", "13:00", "20:15"],
+        "stadium_id": ["OUT1", "OUT2", "DOME", "RETR", "OUT1"],
+        "location": ["Home", "Home", "Home", "Home", "Neutral"],
+    })
+    s = FakeSession()
+    out = wx.weather_for_games(games, "archive", stadiums=stadiums(), session=s)
+    assert list(out["game_id"]) == ["a", "b"]                    # dome, retractable, neutral skipped
+    assert len(s.calls) == 1                                     # one request for the gameday
+    url, p = s.calls[0]
+    assert url == wx.ARCHIVE_URL and p["models"] == "era5"
+    assert p["latitude"] == "40.0000,41.0000"
+    assert p["end_date"] == "2024-12-09"                         # the night game runs past midnight UTC
+    by = out.set_index("game_id")
+    assert by.at["a", "temp"] == 30.0 and by.at["b", "temp"] == 31.0   # replies matched in order
+    assert by.at["a", "precip_mm"] == 0.0 and by.at["b", "precip_mm"] == 1.5
+
+
+def test_forecast_uses_the_ecmwf_model():
+    games = pd.DataFrame({"game_id": ["a"], "gameday": ["2024-12-08"], "gametime": ["13:00"],
+                          "stadium_id": ["OUT1"], "location": ["Home"]})
+    s = FakeSession()
+    wx.weather_for_games(games, "forecast", stadiums=stadiums(), session=s)
+    assert s.calls[0][0] == wx.FORECAST_URL and s.calls[0][1]["models"] == "ecmwf_ifs025"
+
+
+def test_every_home_stadium_2010_2026_has_coordinates_and_a_roof_type():
+    # Capped at 2026 so a new stadium in a later nflverse refresh cannot fail the
+    # daily run's test gate; an unknown stadium_id simply gets no weather.
+    g = pd.read_csv("data/nfl/games.csv", low_memory=False)
+    g = g[g["season"].between(2010, 2026) & (g["game_type"] == "REG") & (g["location"] != "Neutral")]
+    st = wx.load_stadiums()
+    missing = set(g["stadium_id"]) - set(st.index)
+    assert not missing, f"stadiums.csv lacks {sorted(missing)}"
+    assert st["roof_type"].isin(["outdoor", "dome", "retractable"]).all()
+    assert st["lat"].between(24, 49).all() and st["lon"].between(-125, -66).all()
+    # A stadium whose games.csv history is all dome/closed must not be called outdoor.
+    covered = g.groupby("stadium_id")["roof"].agg(lambda r: r.isin(["dome", "closed"]).mean())
+    assert not (st.loc[covered[covered > 0.9].index, "roof_type"] == "outdoor").any()
