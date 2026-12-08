@@ -181,9 +181,9 @@ def reliability_diagram(
         plt.show()
 
     return fig, rows
-# ------------------- Calibration error and recalibration -------------------
 
-# --------------- Calibration error and recalibration (CS4323) ---------------
+
+# ------------------- Calibration error and recalibration -------------------
 
 # a probability exactly 0 or 1 makes log loss infinite on one wrong game;
 # flooring keeps a confident miss very costly but finite
