@@ -1,0 +1,127 @@
+set,season,alpha,feature,family,pi,q,bound
+raw,2023,1e-05,kalman_diff,team strength,1.0,21.0,34.99999999999999
+raw,2023,1e-05,kalman_var,team strength,1.0,21.0,34.99999999999999
+raw,2023,1e-05,rd_ewma_diff,run form,1.0,21.0,34.99999999999999
+raw,2023,1e-05,rd_slope_diff,run form,1.0,21.0,34.99999999999999
+raw,2023,1e-05,pressure_diff,run form,1.0,21.0,34.99999999999999
+raw,2023,1e-05,lob_rate_diff,run form,1.0,21.0,34.99999999999999
+raw,2023,1e-05,late_inning_diff,run form,1.0,21.0,34.99999999999999
+raw,2023,1e-05,log_park_factor,context,1.0,21.0,34.99999999999999
+raw,2023,1e-05,day_night,context,1.0,21.0,34.99999999999999
+raw,2023,1e-05,rest_diff,context,1.0,21.0,34.99999999999999
+raw,2023,1e-05,div_game,context,1.0,21.0,34.99999999999999
+raw,2023,1e-05,sp_fip_diff,rotation,1.0,21.0,34.99999999999999
+raw,2023,1e-05,sp_command_diff,rotation,1.0,21.0,34.99999999999999
+raw,2023,1e-05,sp_command_consistency_diff,rotation,1.0,21.0,34.99999999999999
+raw,2023,1e-05,sp_rest_diff,rotation,1.0,21.0,34.99999999999999
+raw,2023,1e-05,sp_short_il_diff,rotation,1.0,21.0,34.99999999999999
+raw,2023,1e-05,bp_fip_diff,bullpen,1.0,21.0,34.99999999999999
+raw,2023,1e-05,bp_workload_diff,bullpen,1.0,21.0,34.99999999999999
+raw,2023,1e-05,off_k_diff,contact and plate discipline,1.0,21.0,34.99999999999999
+raw,2023,1e-05,iso_diff,contact and plate discipline,1.0,21.0,34.99999999999999
+raw,2023,1e-05,pit_k_diff,pitching skill,1.0,21.0,34.99999999999999
+raw,2024,1e-05,kalman_diff,team strength,1.0,21.0,34.99999999999999
+raw,2024,1e-05,kalman_var,team strength,1.0,21.0,34.99999999999999
+raw,2024,1e-05,rd_ewma_diff,run form,1.0,21.0,34.99999999999999
+raw,2024,1e-05,rd_slope_diff,run form,1.0,21.0,34.99999999999999
+raw,2024,1e-05,pressure_diff,run form,1.0,21.0,34.99999999999999
+raw,2024,1e-05,lob_rate_diff,run form,1.0,21.0,34.99999999999999
+raw,2024,1e-05,late_inning_diff,run form,1.0,21.0,34.99999999999999
+raw,2024,1e-05,log_park_factor,context,1.0,21.0,34.99999999999999
+raw,2024,1e-05,day_night,context,1.0,21.0,34.99999999999999
+raw,2024,1e-05,rest_diff,context,1.0,21.0,34.99999999999999
+raw,2024,1e-05,div_game,context,1.0,21.0,34.99999999999999
+raw,2024,1e-05,sp_fip_diff,rotation,1.0,21.0,34.99999999999999
+raw,2024,1e-05,sp_command_diff,rotation,1.0,21.0,34.99999999999999
+raw,2024,1e-05,sp_command_consistency_diff,rotation,1.0,21.0,34.99999999999999
+raw,2024,1e-05,sp_rest_diff,rotation,1.0,21.0,34.99999999999999
+raw,2024,1e-05,sp_short_il_diff,rotation,1.0,21.0,34.99999999999999
+raw,2024,1e-05,bp_fip_diff,bullpen,1.0,21.0,34.99999999999999
+raw,2024,1e-05,bp_workload_diff,bullpen,1.0,21.0,34.99999999999999
+raw,2024,1e-05,off_k_diff,contact and plate discipline,1.0,21.0,34.99999999999999
+raw,2024,1e-05,iso_diff,contact and plate discipline,1.0,21.0,34.99999999999999
+raw,2024,1e-05,pit_k_diff,pitching skill,1.0,21.0,34.99999999999999
+raw,2025,1e-05,kalman_diff,team strength,1.0,21.0,34.99999999999999
+raw,2025,1e-05,kalman_var,team strength,1.0,21.0,34.99999999999999
+raw,2025,1e-05,rd_ewma_diff,run form,1.0,21.0,34.99999999999999
+raw,2025,1e-05,rd_slope_diff,run form,1.0,21.0,34.99999999999999
+raw,2025,1e-05,pressure_diff,run form,1.0,21.0,34.99999999999999
+raw,2025,1e-05,lob_rate_diff,run form,1.0,21.0,34.99999999999999
+raw,2025,1e-05,late_inning_diff,run form,1.0,21.0,34.99999999999999
+raw,2025,1e-05,log_park_factor,context,1.0,21.0,34.99999999999999
+raw,2025,1e-05,day_night,context,1.0,21.0,34.99999999999999
+raw,2025,1e-05,rest_diff,context,1.0,21.0,34.99999999999999
+raw,2025,1e-05,div_game,context,1.0,21.0,34.99999999999999
+raw,2025,1e-05,sp_fip_diff,rotation,1.0,21.0,34.99999999999999
+raw,2025,1e-05,sp_command_diff,rotation,1.0,21.0,34.99999999999999
+raw,2025,1e-05,sp_command_consistency_diff,rotation,1.0,21.0,34.99999999999999
+raw,2025,1e-05,sp_rest_diff,rotation,1.0,21.0,34.99999999999999
+raw,2025,1e-05,sp_short_il_diff,rotation,1.0,21.0,34.99999999999999
+raw,2025,1e-05,bp_fip_diff,bullpen,1.0,21.0,34.99999999999999
+raw,2025,1e-05,bp_workload_diff,bullpen,1.0,21.0,34.99999999999999
+raw,2025,1e-05,off_k_diff,contact and plate discipline,1.0,21.0,34.99999999999999
+raw,2025,1e-05,iso_diff,contact and plate discipline,1.0,21.0,34.99999999999999
+raw,2025,1e-05,pit_k_diff,pitching skill,1.0,21.0,34.99999999999999
+Z,2023,1e-05,kalman_diff,team strength,1.0,21.0,34.99999999999999
+Z,2023,1e-05,kalman_var,team strength,1.0,21.0,34.99999999999999
+Z,2023,1e-05,rd_ewma_diff,run form,1.0,21.0,34.99999999999999
+Z,2023,1e-05,rd_slope_diff,run form,1.0,21.0,34.99999999999999
+Z,2023,1e-05,pressure_diff,run form,1.0,21.0,34.99999999999999
+Z,2023,1e-05,lob_rate_diff,run form,1.0,21.0,34.99999999999999
+Z,2023,1e-05,late_inning_diff,run form,1.0,21.0,34.99999999999999
+Z,2023,1e-05,log_park_factor,context,1.0,21.0,34.99999999999999
+Z,2023,1e-05,day_night,context,1.0,21.0,34.99999999999999
+Z,2023,1e-05,rest_diff,context,1.0,21.0,34.99999999999999
+Z,2023,1e-05,div_game,context,1.0,21.0,34.99999999999999
+Z,2023,1e-05,sp_fip_diff,rotation,1.0,21.0,34.99999999999999
+Z,2023,1e-05,sp_command_diff,rotation,1.0,21.0,34.99999999999999
+Z,2023,1e-05,sp_command_consistency_diff,rotation,1.0,21.0,34.99999999999999
+Z,2023,1e-05,sp_rest_diff,rotation,1.0,21.0,34.99999999999999
+Z,2023,1e-05,sp_short_il_diff,rotation,1.0,21.0,34.99999999999999
+Z,2023,1e-05,bp_fip_diff,bullpen,1.0,21.0,34.99999999999999
+Z,2023,1e-05,bp_workload_diff,bullpen,1.0,21.0,34.99999999999999
+Z,2023,1e-05,off_k_diff,contact and plate discipline,1.0,21.0,34.99999999999999
+Z,2023,1e-05,iso_diff,contact and plate discipline,1.0,21.0,34.99999999999999
+Z,2023,1e-05,pit_k_diff,pitching skill,1.0,21.0,34.99999999999999
+Z,2024,1e-05,kalman_diff,team strength,1.0,21.0,34.99999999999999
+Z,2024,1e-05,kalman_var,team strength,1.0,21.0,34.99999999999999
+Z,2024,1e-05,rd_ewma_diff,run form,1.0,21.0,34.99999999999999
+Z,2024,1e-05,rd_slope_diff,run form,1.0,21.0,34.99999999999999
+Z,2024,1e-05,pressure_diff,run form,1.0,21.0,34.99999999999999
+Z,2024,1e-05,lob_rate_diff,run form,1.0,21.0,34.99999999999999
+Z,2024,1e-05,late_inning_diff,run form,1.0,21.0,34.99999999999999
+Z,2024,1e-05,log_park_factor,context,1.0,21.0,34.99999999999999
+Z,2024,1e-05,day_night,context,1.0,21.0,34.99999999999999
+Z,2024,1e-05,rest_diff,context,1.0,21.0,34.99999999999999
+Z,2024,1e-05,div_game,context,1.0,21.0,34.99999999999999
+Z,2024,1e-05,sp_fip_diff,rotation,1.0,21.0,34.99999999999999
+Z,2024,1e-05,sp_command_diff,rotation,1.0,21.0,34.99999999999999
+Z,2024,1e-05,sp_command_consistency_diff,rotation,1.0,21.0,34.99999999999999
+Z,2024,1e-05,sp_rest_diff,rotation,1.0,21.0,34.99999999999999
+Z,2024,1e-05,sp_short_il_diff,rotation,1.0,21.0,34.99999999999999
+Z,2024,1e-05,bp_fip_diff,bullpen,1.0,21.0,34.99999999999999
+Z,2024,1e-05,bp_workload_diff,bullpen,1.0,21.0,34.99999999999999
+Z,2024,1e-05,off_k_diff,contact and plate discipline,1.0,21.0,34.99999999999999
+Z,2024,1e-05,iso_diff,contact and plate discipline,1.0,21.0,34.99999999999999
+Z,2024,1e-05,pit_k_diff,pitching skill,1.0,21.0,34.99999999999999
+Z,2025,1e-05,kalman_diff,team strength,1.0,21.0,34.99999999999999
+Z,2025,1e-05,kalman_var,team strength,1.0,21.0,34.99999999999999
+Z,2025,1e-05,rd_ewma_diff,run form,1.0,21.0,34.99999999999999
+Z,2025,1e-05,rd_slope_diff,run form,1.0,21.0,34.99999999999999
+Z,2025,1e-05,pressure_diff,run form,1.0,21.0,34.99999999999999
+Z,2025,1e-05,lob_rate_diff,run form,1.0,21.0,34.99999999999999
+Z,2025,1e-05,late_inning_diff,run form,1.0,21.0,34.99999999999999
+Z,2025,1e-05,log_park_factor,context,1.0,21.0,34.99999999999999
+Z,2025,1e-05,day_night,context,1.0,21.0,34.99999999999999
+Z,2025,1e-05,rest_diff,context,1.0,21.0,34.99999999999999
+Z,2025,1e-05,div_game,context,1.0,21.0,34.99999999999999
+Z,2025,1e-05,sp_fip_diff,rotation,1.0,21.0,34.99999999999999
+Z,2025,1e-05,sp_command_diff,rotation,1.0,21.0,34.99999999999999
+Z,2025,1e-05,sp_command_consistency_diff,rotation,1.0,21.0,34.99999999999999
+Z,2025,1e-05,sp_rest_diff,rotation,1.0,21.0,34.99999999999999
+Z,2025,1e-05,sp_short_il_diff,rotation,1.0,21.0,34.99999999999999
+Z,2025,1e-05,bp_fip_diff,bullpen,1.0,21.0,34.99999999999999
+Z,2025,1e-05,bp_workload_diff,bullpen,1.0,21.0,34.99999999999999
+Z,2025,1e-05,off_k_diff,contact and plate discipline,1.0,21.0,34.99999999999999
+Z,2025,1e-05,iso_diff,contact and plate discipline,1.0,21.0,34.99999999999999
+Z,2025,1e-05,pit_k_diff,pitching skill,1.0,21.0,34.99999999999999

@@ -433,6 +433,9 @@ def kalshi_pregame():
     log = log.dropna(subset=["mkt_home", "mkt_away"])
     starts = load_games(keep_unplayed=True, first_season=2026)[["game_id", "game_datetime_utc"]]
     starts = starts.rename(columns={"game_id": "game_pk"})
+    # the schedule stores ids as text and the log as integers
+    starts["game_pk"] = pd.to_numeric(starts["game_pk"], errors="coerce")
+    log["game_pk"] = pd.to_numeric(log["game_pk"], errors="coerce")
     log = log.merge(starts, on="game_pk", how="left")
     run_time = pd.to_datetime(log["run_ts"], utc=True, errors="coerce")
     first_pitch = pd.to_datetime(log["game_datetime_utc"], utc=True, errors="coerce")
