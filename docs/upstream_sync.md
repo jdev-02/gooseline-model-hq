@@ -40,3 +40,13 @@ before they ship here.
 NFL model's moneyline edges lose 12–17% against Vegas over 2021–2025 and
 the model adds no information to the market (blend weight 0). See
 `docs/baselines.md`. This is not in his repo yet.
+
+## Partial port from `a1ede41` (2026-12-07, issue #26)
+
+Only `weather_columns()` and `NEUTRAL_TEMP` / `NEUTRAL_WIND`, into
+`src/nfl/features.py`, with its upstream test cases as pytest in
+`tests/test_nfl_weather.py`. It is deliberately **not** called from
+`build_features`, so the margin model's frame is unchanged; the weather
+layer (`src/nfl/weather_layer.py`) calls it with Open-Meteo values through
+`override`, which upstream never feeds. The rest of `a1ede41` (pace stats,
+`TOTAL_COLS`, the totals model) remains in the #24 backlog.
