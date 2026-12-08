@@ -1,5 +1,6 @@
 import argparse
 import itertools
+from html import escape as html_escape
 import numpy as np
 import pandas as pd
 from scipy.stats import norm
@@ -534,6 +535,11 @@ def game_card(r):
     d.append(f'<div class="gap">Model line: <b>{fav_line(mu, home, away)}</b> &plusmn;{sigma:.0f} '
              f'&middot; fair moneyline {american(fav_p)}'
              + (f' &middot; Vegas line: {fav_line(sl, home, away)}' if _num(sl) else "") + '</div>')
+    # Weather layer (#26): base always shown; the adjusted figure decides nothing.
+    from src.nfl.weather_layer import describe as wx_describe
+    wx_line = wx_describe(dict(r), H, A)
+    if wx_line:
+        d.append(f'<div class="gap wx">{html_escape(wx_line)}</div>')
     focus = fav0
     pf = pm if focus == home else 1 - pm
     bars = (f'<div class="brow"><span class="blab">Our model</span><div class="btrack">'
