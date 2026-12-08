@@ -1,0 +1,13 @@
+feature,family,kept_share,sign,mean_coef,mean_abs_coef,set,alpha
+kalman_diff,team strength,1.0,+,2.967089554646107,2.967089554646107,raw,0.4
+off_rush_diff,rushing,1.0,+,0.5591291615525689,0.5591291615525689,raw,0.4
+qb_fam_diff,quarterback,1.0,+,1.248511911860238,1.248511911860238,raw,0.4
+pdiff_ewma_diff,point form,0.8,+,1.2317102582441706,1.2317102582441706,raw,0.4
+off_pass_diff,passing,0.6,+,0.2236990735946752,0.2236990735946752,raw,0.4
+indoor,context,0.4,-,-0.0474139369635351,0.0474139369635351,raw,0.4
+def_rush_diff,rushing,0.3,-,-0.045261076106775586,0.045261076106775586,raw,0.4
+rest_diff,context,0.3,+,0.0327548693235014,0.0327548693235014,raw,0.4
+kalman_var,team strength,0.0,,0.0,0.0,raw,0.4
+def_pass_diff,passing,0.0,,0.0,0.0,raw,0.4
+cpoe_diff,passing,0.0,,0.0,0.0,raw,0.4
+div_game,context,0.0,,0.0,0.0,raw,0.4
