@@ -181,7 +181,7 @@ def reliability_diagram(
         plt.show()
 
     return fig, rows
-
+# ------------------- Calibration error and recalibration -------------------
 
 # --------------- Calibration error and recalibration (CS4323) ---------------
 
