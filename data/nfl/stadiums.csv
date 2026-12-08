@@ -1,0 +1,41 @@
+stadium_id,stadium,lat,lon,roof_type
+ATL00,Georgia Dome,33.7577,-84.4008,dome
+ATL97,Mercedes-Benz Stadium,33.7554,-84.4008,retractable
+BAL00,M&T Bank Stadium,39.2780,-76.6227,outdoor
+BOS00,Gillette Stadium,42.0909,-71.2643,outdoor
+BUF00,Highmark Stadium,42.7738,-78.7870,outdoor
+BUF01,Rogers Centre,43.6414,-79.3894,dome
+CAR00,Bank of America Stadium,35.2258,-80.8528,outdoor
+CHI98,Soldier Field,41.8623,-87.6167,outdoor
+CIN00,Paycor Stadium,39.0955,-84.5161,outdoor
+CLE00,Huntington Bank Field,41.5061,-81.6995,outdoor
+DAL00,AT&T Stadium,32.7473,-97.0945,retractable
+DEN00,Empower Field at Mile High,39.7439,-105.0201,outdoor
+DET00,Ford Field,42.3400,-83.0456,dome
+GNB00,Lambeau Field,44.5013,-88.0622,outdoor
+HOU00,NRG Stadium,29.6847,-95.4107,retractable
+IND00,Lucas Oil Stadium,39.7601,-86.1639,retractable
+JAX00,EverBank Stadium,30.3239,-81.6373,outdoor
+KAN00,Arrowhead Stadium,39.0489,-94.4839,outdoor
+LAX01,SoFi Stadium,33.9535,-118.3392,dome
+LAX97,StubHub Center,33.8644,-118.2611,outdoor
+LAX99,Los Angeles Memorial Coliseum,34.0141,-118.2879,outdoor
+MIA00,Hard Rock Stadium,25.9580,-80.2389,outdoor
+MIN00,Metrodome,44.9738,-93.2581,dome
+MIN01,U.S. Bank Stadium,44.9736,-93.2575,dome
+MIN98,TCF Bank Stadium,44.9765,-93.2246,outdoor
+NAS00,Nissan Stadium,36.1665,-86.7713,outdoor
+NOR00,Caesars Superdome,29.9511,-90.0812,dome
+NYC01,MetLife Stadium,40.8135,-74.0745,outdoor
+OAK00,Oakland Coliseum,37.7516,-122.2005,outdoor
+PHI00,Lincoln Financial Field,39.9008,-75.1675,outdoor
+PHO00,State Farm Stadium,33.5276,-112.2626,retractable
+PIT00,Acrisure Stadium,40.4468,-80.0158,outdoor
+SDG00,Qualcomm Stadium,32.7831,-117.1196,outdoor
+SEA00,Lumen Field,47.5952,-122.3316,outdoor
+SFO00,Candlestick Park,37.7136,-122.3861,outdoor
+SFO01,Levi's Stadium,37.4030,-121.9700,outdoor
+STL00,Edward Jones Dome,38.6328,-90.1885,dome
+TAM00,Raymond James Stadium,27.9759,-82.5033,outdoor
+VEG00,Allegiant Stadium,36.0909,-115.1833,dome
+WAS00,Northwest Stadium,38.9078,-76.8645,outdoor

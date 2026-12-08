@@ -132,6 +132,110 @@ need new inputs (injury reports, weather, line movement), not a better fit.
 Kalshi tracks Vegas within about 1.2 cents on NFL moneylines (max 3.3c over
 week 1, 2026), so there is no Kalshi-specific mispricing to exploit either.
 
+### Weather layer, issue #26 (`ops/backtest_nfl_weather_layer.py`, run 2026-12-07)
+
+The section above says an NFL edge would need new inputs, weather among them.
+This tests weather as a separate adjustment applied after the margin model,
+whose features and fit stay as they were. The margin model here is the deep
+ensemble the rundown runs live, and its win probability is called the base
+below. We fixed four terms before looking at any result: rain × run game,
+wind × deep passing, cold × pass-heavy offense and rain × ball security. The
+same rule settled the one open choice in advance, whether the wind term reads
+sustained wind or gusts, by taking whichever fit the 2014-2021 tuning seasons
+better. Each term multiplies a weather reading by a home-minus-away matchup
+trait, with no intercept and no rescaling, so a roofed game contributes zero
+and an outdoor game contributes only when it is wet, windy or colder than
+70°F. The rain reading is log(1 + mm of rain), wind is in mph, and cold is
+degrees below 70°F divided by 10. OLS fits the terms to the base model's
+walk-forward residuals (actual home margin minus predicted margin) over
+2012-2026, refitting every week.
+
+**Inputs.** Weather comes from Open-Meteo's ERA5 reanalysis for every outdoor
+home game from 2010 through 2026-12-01, 3,008 games. Temperature and wind are
+averaged from kickoff to three hours later, and rain is summed over the same
+window. games.csv also carries a stadium-reported temperature for 2,830 of
+those games; on them the two sources agree at r = 0.977, with no season below
+0.958. When the play-by-play weather text mentions rain or snow, ERA5 shows at
+least 0.5 mm 77% of the time, against 9% when the text is silent. The
+run-game trait is the margin model's own rushing EPA differential. The other
+three are exponentially weighted moving averages with an 8-game half-life,
+built from nflverse play-by-play and lagged so a game never sees itself: air
+yards per attempt for deep passing, pass rate over expected for pass-heavy
+offense, and giveaways (fumbles plus interceptions) per play for ball
+security.
+
+**Selection, tuning seasons 2014-2021** (2,064 games, 1,473 outdoor). The
+first fit trains on 2012-2013, so selection starts in 2014. The table gives
+each term's change in out-of-sample Gaussian NLL per game, where a positive
+number means a better fit, with a 95% CI from resampling whole weeks. A term
+keeps a weight only when the fit lost by removing it from the full set has a
+CI that excludes zero.
+
+| Term | Alone vs base | Fit lost when removed | Weight |
+|---|---|---|---|
+| rain × run game | −0.0006 [−0.0052, +0.0048] | −0.0002 [−0.0052, +0.0055] | 0 |
+| wind × deep passing (gusts) | −0.0012 [−0.0027, +0.0003] | −0.0010 [−0.0024, +0.0002] | 0 |
+| cold × pass-heavy offense | −0.0004 [−0.0013, +0.0004] | −0.0003 [−0.0011, +0.0004] | 0 |
+| rain × ball security | −0.0001 [−0.0006, +0.0005] | +0.0003 [−0.0011, +0.0017] | 0 |
+| all four together | −0.0018 [−0.0075, +0.0041] | | |
+
+On its own, every term makes the out-of-sample fit slightly worse. Rain × ball
+security is the one term whose removal costs any fit, +0.0003, but its CI
+includes zero, so it fails the rule like the rest. Gusts beat sustained wind
+by a hair (−0.0018 against −0.0019 for all four terms). Run on the ridge
+model's residuals instead, the same selection also gives every term zero.
+
+**Sigma.** A second test let weather widen the margin distribution: the
+model's standard deviation, sigma, was multiplied by exp(γ·w), where w is the
+rain reading or sustained wind in mph and γ is fitted by maximum likelihood.
+Letting sigma move this way lowered the out-of-sample fit for both, −0.0014
+[−0.0045, +0.0019] per game for rain and −0.0034 [−0.0084, +0.0021] for wind,
+so sigma stays fixed. David's upstream repo (`HowlsCastle97/nfl-model-hq`)
+found that letting temperature and wind widen sigma did not help its totals
+model either.
+
+**Market check** (2012-2021). This asks whether Vegas already prices the
+terms. How far each final home margin landed from the Vegas spread is
+regressed on the four terms. For three terms the CI spans zero. Rain × ball
+security comes out at −107 [−205, −10] points of margin per unit of the term,
+where a unit is log(1 + mm of rain) times the home-minus-away giveaway-per-play
+gap. In a typical wet game a one-standard-deviation gap is worth about 2
+points, with the more turnover-prone home team falling short of the line.
+Against the base model's miss the same coefficient is −75 [−187, +24]. Four
+terms checked against two references, Vegas and the model, make eight
+intervals, and if those were independent, at least one would exclude zero by
+chance about a third of the time. We are keeping the rain and giveaway
+pairing as a lead for a later study, and no weight rides on it.
+
+**Holdout 2022-2025** (1,087 games), first examined after the selection was
+frozen. The selected layer has no terms and so matches the base exactly. To
+show what the terms would have done, the table also forces all four in, with
+OLS refitted every week on all earlier games:
+
+| | Base | All four terms | Vegas |
+|---|---|---|---|
+| Brier | 0.2220 | 0.2219 | **0.2102** |
+| Moneyline vs Vegas, edge ≥ 4% | 708 bets, −8.7% | 720 bets, −9.9% | |
+| Spread, flagged bets at −110 | 544 bets, −4.9% | 555 bets, −3.7% | |
+| Best blend weight on the model | 0.00 | 0.00 | |
+
+On outdoor games alone (695), Brier is 0.2245 for both, and moneyline return
+drops from −1.9% at base to −4.2% with the terms. The holdout uses observed
+weather, which is more accurate than the forecasts the layer receives live,
+and even with that advantage the terms lower the moneyline return.
+
+**2026 at Kalshi** (168 games, priced at the Kalshi ask the daily rundown
+logged before each kickoff): the base loses 9.8% on 94 bets. The layer picks
+those same 94 bets at the same −9.8%, since it changes no probability.
+
+**Result.** Every weight ships at zero, stored in
+`data/nfl/weather_layer.json`. For each game the rundown logs the forecast and
+an adjusted probability that currently equals the base, and the game card says
+weather has shown no measurable effect. Until a term earns a weight, the
+BET/PASS decision reads only the base probability. Re-running the script
+refits everything, and a term gets a weight only by meeting the selection
+rule above.
+
 ### MLB moneyline against Kalshi (`ops/backtest_mlb_market.py`, run 2026-09-11)
 
 Every game the daily run priced since 2026-08-27, not just the flagged ones,

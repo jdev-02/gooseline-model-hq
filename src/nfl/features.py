@@ -10,6 +10,10 @@ FEATURE_COLS = ["pdiff_ewma_diff", "off_pass_diff", "off_rush_diff",
                 "def_pass_diff", "def_rush_diff", "cpoe_diff",
                 "rest_diff", "div_game"]
 
+# Weather a covered game gets: the roof is the point, so neutral means calm and
+# mild rather than the outdoor average.
+NEUTRAL_TEMP, NEUTRAL_WIND = 70.0, 0.0
+
 
 def load_games(path, first_season=2010, reg_only=True, keep_unplayed=False):
     df = pd.read_csv(path, low_memory=False)
@@ -30,6 +34,67 @@ def load_team_game_stats(path):
     stats = pd.read_csv(path)
     stats["team"] = stats["team"].replace(FRANCHISE_MAP)
     return {(r.game_id, r.team): r for r in stats.itertuples(index=False)}
+
+
+def weather_columns(df, override=None):
+    """Temperature and wind as the model should see them, one value per game.
+
+    Ported from upstream (HowlsCastle97/nfl-model-hq, a1ede41), where it feeds
+    the totals model. Here it is deliberately NOT called from build_features:
+    the margin model's frame must not change. The weather layer
+    (src/nfl/weather_layer.py) calls it, passing Open-Meteo values through
+    `override`.
+
+    Three cases. A covered roof gets NEUTRAL_TEMP and NEUTRAL_WIND, because the
+    weather is not in the building and an average outdoor day would be a fiction.
+    An outdoor game with a reading uses it. An outdoor game without one, which is
+    every game that has not kicked off, gets the median of outdoor games played
+    in the same calendar month, so a December game is cold and a September game
+    is not, without anybody pretending to know Sunday's forecast.
+
+    Those medians come from completed games only. They are climate, not outcome,
+    but taking them from the same rows the model is about to predict would be the
+    kind of shortcut that is hard to argue with later.
+
+    override, keyed by game_id, wins over all of it, including a dome: that is
+    where a real forecast goes on game day, so callers pass it only for outdoor
+    games and only with finite values.
+    """
+    def col(name):
+        """A numeric column, or an all-missing one if this frame has no such column.
+
+        Synthetic frames in the tests carry only the columns under test, and a
+        weather reading is exactly the kind of thing they leave out. Missing is
+        already a case this function handles, so it should not be an error.
+        """
+        if name not in df.columns:
+            return pd.Series(np.nan, index=df.index, dtype=float)
+        return pd.to_numeric(df[name], errors="coerce")
+
+    indoor = (df["roof"].isin(["dome", "closed"]) if "roof" in df.columns
+              else pd.Series(False, index=df.index))
+    temp, wind = col("temp"), col("wind")
+    gd = (pd.to_datetime(df["gameday"], errors="coerce") if "gameday" in df.columns
+          else pd.Series(pd.NaT, index=df.index))
+    month = gd.dt.month
+    played_outdoor = (~indoor) & df["result"].notna()
+    ht, hw = played_outdoor & temp.notna(), played_outdoor & wind.notna()
+    tn = temp[ht].groupby(month[ht]).median()
+    wn = wind[hw].groupby(month[hw]).median()
+    temp = temp.fillna(month.map(tn)).fillna(
+        float(tn.median()) if len(tn) else NEUTRAL_TEMP)
+    wind = wind.fillna(month.map(wn)).fillna(
+        float(wn.median()) if len(wn) else NEUTRAL_WIND)
+    temp = temp.where(~indoor, NEUTRAL_TEMP)
+    wind = wind.where(~indoor, NEUTRAL_WIND)
+    if override:
+        for gid, w in override.items():
+            m = df["game_id"] == gid
+            if "temp" in w:
+                temp = temp.where(~m, float(w["temp"]))
+            if "wind" in w:
+                wind = wind.where(~m, float(w["wind"]))
+    return temp.astype(float).values, wind.astype(float).values
 
 
 def build_features(df, stats_lookup=None, form_half_life_games=8, rest_clip=(3, 21),
