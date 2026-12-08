@@ -480,6 +480,271 @@ the only place they could matter is totals, where xwOBA-against by the
 probable starter is the one untested input. Logged as the next totals
 experiment after lineups.
 
+### Selection discipline, part 2: per-season scaling, lasso screening, model gap (`ops/experiment_mlb_selection.py`, `ops/experiment_nfl_selection.py`, 2026-12-07)
+
+The section above took three features and one lasso arm from the World Series
+analysis. This one applies the rest of its method to both margin models. We
+divide each performance differential by its season's SD, computed from games
+already played that season; we screen features with an L1 (lasso) penalty;
+and we test whether, when two models we already run disagree, one of them
+scores better. Grading uses this repo's walk-forward harness rather than the
+analysis's own check of whether each champion ranked in a model's top five.
+The experiment scripts write only under `figures/` and never call
+`run_phase0`, so no live model or config changes.
+
+The experiment ran twice. The first pass appeared under this heading at
+commit 2305ba3 (PR #75), and its outputs remain in `figures/*/selection`.
+Its defects are listed in `docs/prereg_selection_pass2.md`, which we
+committed, with fifteen predictions, before the second pass ran. The second
+pass adds ECE, recalibration for every model, an embargo of one full refit
+interval, a gate on the gain's CI, prices restricted to before the scheduled
+start, stability selection and an entropy-based measure of disagreement. It
+extends any grid whose pick sits on an end, once, as preregistered; three
+MLB picks are still on an end after that, and we explain why below. The
+results that follow are the second pass's (outputs in
+`figures/*/selection/pass2`) unless a sentence says otherwise. The prereg
+defines the terms margin NLL, log loss, p_home, live set, Tier A, current
+and scaled arms, refit survival and pi.
+
+**Scorecard.** A prediction holds only if every condition in it holds.
+
+| # | Prediction | Result | Scored |
+|---|---|---|---|
+| P1 | MLB scaled arm's margin-NLL gain CI contains 0 | +0.00012 [−0.00018, +0.00042] | held |
+| P2 | MLB scaled arm fails the gate | fails on the gain CI | held |
+| P3 | NFL scaled ridge's gain CI contains 0; no ensemble re-run | +0.00031 [−0.00065, +0.00127]; not re-run | held |
+| P4 | MLB: scaled ECE within 0.01 of current | 0.0094 against 0.0102 | held |
+| P5 | NFL: scaled ECE within 0.01 of current | 0.0153 against 0.0204 | held |
+| P6 | MLB lam 10 or less, both arms | 0.1 for both, the bottom of the extended grid | held |
+| P7 | MLB lasso alpha 0.002 or less, both sets | 1e-5 for both, the bottom of the extended grid | held |
+| P8 | NFL lasso alpha 0.2 or more, both sets | 0.5 for both, inside the grid | held |
+| P9 | NFL, unscaled set: `kalman_diff`, `qb_fam_diff`, `off_rush_diff` at pi >= 0.8 before every test season | `kalman_diff` 0.74 before 2024; `off_rush_diff` 0.74 before 2021 | **failed** |
+| P10 | NFL, unscaled set: `cpoe_diff` at pi < 0.5 before every test season | at most 0.28 | held |
+| P11 | MLB, unscaled set: at least 14 of 21 features at pi >= 0.8 before each test season | 21 of 21 every season | held |
+| P12 | Top-disagreement fifth's Brier-difference CI contains 0 in all four samples | excludes 0 for NFL 2021-2025: +0.0125 [+0.0001, +0.0244] | **failed** |
+| P13 | MLB 2026: Kalshi's Brier below both models' | 0.2350 against 0.2370 and 0.2378 | held |
+| P14 | MLB 7-day embargo changes margin NLL by less than 0.5% | −0.0002% and −0.0004% | held |
+| P15 | NFL 2021-2025: recalibrated ridge's ECE within 0.01 of the ensemble's | 0.0204 against 0.0130 | held |
+
+Thirteen held and two failed. Four of the held predictions carry little
+information: P6, P7 and P11 held because the validation curves are flat and
+nothing gets penalized (see Tuning and the MLB lasso paragraph), and P14
+held because a week of games is a small share of the training data (see the
+embargo paragraph). P13 held on point estimates, which is what it predicted,
+but the differences behind it are not detected (see Model gap).
+
+**Per-season scaling.** For MLB we use the live 17-column set, tune on 2022
+and walk forward over 2023-2025; for NFL, the ridge on `V3_COLS`, tuned on
+2020 and walked forward over 2021-2025. ECE and MCE use 10 equal-width bins
+on the confidence of the predicted side. "Worst tenth" is the largest gap
+between mean p_home and the observed home win rate over tenths of p_home
+holding at least 50 games. In every arm the worst tenth is also the smallest
+qualifying one, the 0.2-0.3 tenth, so beside its gap we give its game count
+and binomial SE. The embargo column is the percent change in margin NLL, and
+the last column is the per-game margin-NLL gain of the scaled arm.
+
+| Arm | lam, half-life, c | Margin NLL | Brier | Log loss | ECE | MCE | Worst tenth (games, SE) | Embargo | Margin-NLL gain, 95% CI |
+|---|---|---|---|---|---|---|---|---|---|
+| MLB, current | 0.1, inf, 0.875 | 2.9073 | 0.2436 | 0.6801 | 0.0102 | 0.027 | 0.073 (63, 0.056) | −0.0002% | |
+| MLB, scaled | 0.1, 8, 0.800 | 2.9072 | 0.2436 | 0.6801 | 0.0094 | 0.032 | 0.087 (94, 0.046) | −0.0004% | +0.00012 [−0.00018, +0.00042] |
+| NFL ridge, current | 300, 1, 0.800 | 3.9924 | 0.2228 | 0.6372 | 0.0204 | 0.035 | 0.108 (74, 0.051) | +0.014% | |
+| NFL ridge, scaled | 300, 1, 0.750 | 3.9921 | 0.2227 | 0.6370 | 0.0153 | 0.061 | 0.093 (78, 0.049) | +0.016% | +0.00031 [−0.00065, +0.00127] |
+
+MLB baselines on the same folds: `home_always` margin NLL 2.9255 and Brier
+0.2492, `elo_lite` 2.9129 and 0.2445. Neither gain CI excludes zero, so we
+detect no change in margin NLL from scaling in either sport, and both scaled
+arms fail the gate on that condition. Note that the NFL scaled ridge does
+show a lower ECE (0.0153 against 0.0204) and passes the worst-tenth rule
+that the current ridge misses, but we computed no CI for either difference,
+and the current ridge's miss is a gap of 0.108 in a tenth of 74 games, 2.1
+SEs. The first pass read MLB calibration as loosening from 0.073 to 0.085.
+In this pass the corresponding gaps are 0.073 and 0.087, 1.3 and 1.9 SEs in
+tenths of 63 and 94 games, while ECE moved the other way by 0.0008, so we
+withdraw that reading; the NFL miss above deserves the same caution.
+
+The embargo now removes one full refit interval from each refit's training
+data, 7 days for MLB, and margin NLL changes by less than 0.001%. Each MLB
+refit trains on 15,000 to 25,000 games (the window expands from 2015), so a
+week of games is under 1% of the data, and only a leak concentrated in the
+most recent days could make this check fail.
+
+**Tuning.** MLB lam came out at 0.1, the bottom of the grid after the
+preregistered extension, for both arms. On 2022 the curve is flat: with
+half-life inf, every lam from 0.1 to 10 gives the same margin NLL to within
+0.000002. With 15,000 or more training games and 17 features a ridge
+penalty in this range barely moves the coefficients, so the end pick shows
+that the penalty does not matter here, and we do not read it as an optimum
+outside the grid. For the NFL ridge, which the first pass ran untuned at lam
+100 and half-life 2, tuning on 2020 picked lam 300, in the middle of the
+original grid, and a half-life of 1 season. A half-life of 1 was the bottom
+of the original half-life grid; after the extension to 0.1 it is an interior
+pick. On 2021-2025 the tuned ridge's margin NLL is 3.9924 against 3.9866 for
+the untuned one. We computed no CI on that gap, so it shows only that tuning
+on a single 256-game season did not help here. Similarly, the cached
+ensemble's own recalibration on 2020 came out at 1.225 on top of
+`RECAL_SCALE`, and with it the ensemble's Brier on the 1,359 games of
+2021-2025 with a Vegas close is 0.2219, against 0.2216 without it.
+
+**Lasso, MLB.** The screen covers 21 features: the 18 in `MLB_FEATURE_COLS`
+(the live 17 plus `sp_short_il_diff`) and the three skill columns from the
+section above (`off_k_diff`, `iso_diff`, `pit_k_diff`). Alpha chosen on 2022
+margin NLL came out at 1e-5 for both the unscaled and scaled sets, again the
+bottom of the extended grid and again on a flat curve: from 1e-5 to 2e-3,
+2022 margin NLL changes by less than 0.00005. The first pass's alpha of
+0.002 was an end pick on the same flat stretch. At half, one and two times
+the chosen alpha, all 21 features survive every one of the 21 refits, and
+in stability selection all 21 have pi = 1 before each test season. That
+makes q = 21, and the Meinshausen-Buhlmann bound on expected false
+selections, 35, exceeds the number of features, so it gives no control.
+Read together, the flat curve and the full survival mean that on this
+sample the L1 penalty has no measurable effect, and screening this way
+removes nothing.
+
+For a ranking we sum the absolute standardized coefficients (per SD of each
+feature) within each family, as the experiment scripts' `FAMILIES` maps
+group them, and average over the 21 refits, on the unscaled set. Team
+strength comes first at 0.62, then run form and rotation at 0.40 each,
+context 0.17, pitching skill 0.15, contact 0.12 and bullpen 0.09. Rotation's
+total includes `sp_short_il_diff` at 0.10, a column the live config leaves
+out (item 2 below).
+
+**Lasso, NFL.** The screen covers the 12 `V3_COLS`, and alpha chosen on 2020
+margin NLL came out at 0.5 for both sets, inside the grid. Refit survival
+uses the full training data at each of the 10 refits. At the chosen alpha,
+`kalman_diff`, `off_rush_diff` and `qb_fam_diff` survive all 10, and
+`kalman_var`, `def_pass_diff`, `cpoe_diff` and `div_game` survive none. At
+half the alpha the same three survive every refit and only `cpoe_diff`
+never does; at double it, only `kalman_diff` and `qb_fam_diff` survive every
+refit, and seven features never do.
+
+Stability selection refits on half-samples of the weeks, a different
+measure from refit survival. On the unscaled set it keeps two to four
+features per season at pi >= 0.8, with q between 4.9 and 5.7 and a bound of
+3.3 to 4.5 expected false selections, which is about as many features as
+the stable set holds, so the bound does not separate signal from noise
+here. P9 failed on this measure: `kalman_diff` had pi = 0.74 before 2024,
+and `off_rush_diff` had 0.74 before 2021, the first test season. An
+exploratory count, not preregistered, helps read the first of these.
+`kalman_diff` and `pdiff_ewma_diff` correlate at 0.98 over games before
+2025, and in every half-sample of every season at least one of the two is
+kept (before 2024, pi = 0.74 and 0.95). The team-strength signal itself is
+selected every time, and the instability is in which of the two near-copies
+carries it. The scaled set gives the same picture (`kalman_diff` 0.87
+before 2024, `off_rush_diff` 0.71 before 2021). `cpoe_diff` never reaches
+0.5 (P10), and within the passing family as a whole the mean summed
+coefficient over refits is 0.20, against 0.52 for rushing.
+
+**Model gap.** Disagreement per game is the epistemic term of the two models
+taken as an equal-weight ensemble: the entropy of their average forecast
+minus the average of their entropies, in nats. For a given gap between the
+two probabilities it is larger near 0 or 1 than near 0.5. In each sample
+we cut the games into fifths on this term and compare the two models'
+Brier in each fifth. The difference is the second model's Brier minus the
+first's, so a positive value favors the first model named.
+
+| Sample | First, second model | Top fifth (of all) | Brier, first | Brier, second | Second − first, 95% CI | Market Brier |
+|---|---|---|---|---|---|---|
+| MLB 2023-2025, outcomes | live set, Tier A | 1,458 (7,289) | 0.2441 | 0.2453 | +0.0011 [−0.0014, +0.0037] | |
+| MLB 2026, Kalshi pre-game | live set, Tier A | 79 (395) | 0.2340 | 0.2341 | +0.0001 [−0.0046, +0.0042] | 0.2323 |
+| NFL 2021-2025, Vegas close | ensemble, ridge | 272 (1,359) | 0.2291 | 0.2416 | +0.0125 [+0.0001, +0.0244] | 0.2223 |
+| NFL 2026, Kalshi pre-kickoff | ensemble, ridge | 36 (177) | 0.2054 | 0.2295 | +0.0241 [−0.0059, +0.0538] | 0.2011 |
+
+For MLB we detect no difference in the top fifth of either sample. Seven of
+the 397 games with a logged Kalshi price had their last price logged after
+the scheduled start; restricting to model runs logged before the start
+dropped two of them, which had no earlier price, and gave the other five an
+earlier price. Over all 395 games Kalshi's Brier is 0.2350, against 0.2370
+for the live set and 0.2378 for Tier A, the order P13 predicted. Exploratory
+paired CIs, which the prereg did not call for, put Kalshi minus the live set
+at −0.0020 [−0.0065, +0.0020] and Kalshi minus Tier A at −0.0029 [−0.0065,
++0.0003], so neither gap is detected. Of the twenty fifths across the four
+samples, two have an interval that excludes zero, against one expected by
+chance at 95%: the second-lowest fifth of MLB 2026 (Tier A's Brier lower by
+0.0015 [+0.0008, +0.0022]) and the NFL top fifth below.
+
+For NFL the top fifth of 2021-2025 favors the ensemble by 0.0125, with a CI
+whose lower bound is +0.0001, so P12 fails. The 2026 top fifth has the same
+sign, but at 36 games the prereg already called it uninformative. Further,
+in the 2021-2025 top fifth the Vegas close's Brier (0.2223) is lower than
+the ensemble's by 0.0068 [−0.0186, +0.0050] and lower than the ridge's by
+0.0193 [−0.0310, −0.0079], both exploratory, so the ensemble's advantage is
+over the ridge and not over the market.
+
+We also reran the same top-fifth comparison, exploratory, on the first
+pass's two models (ridge at lam 100 and half-life 2 with no recalibration,
+ensemble as cached). There the difference is −0.0031 [−0.0140, +0.0080]
+on the epistemic term and −0.0013 [−0.0122, +0.0099] on the absolute gap.
+The first-pass and second-pass intervals overlap, so this does not show that
+retuning the models produced the P12 failure; it shows that the result
+depends on which comparison models are used, and that we should not treat
+it as stable until it holds under a fresh preregistration. Paper ROI by
+fifth, which the prereg lists without a test, is in the stage outputs. In
+the NFL top fifth against the Vegas close it is +16.6% on 201 ensemble bets
+and −21.2% on 178 ridge bets; over all fifths both models lose (−6.5% on
+917 and −11.9% on 875). At the 2026 Kalshi asks, over all fifths, the live
+set returns +7.2% on 113 bets and Tier A −5.1% on 122, and in the NFL the
+ensemble +3.8% on 112 and the ridge +6.5% on 97; single fifths of 17 to 31
+bets range from +51% to −44%. We draw no betting conclusion from any of
+these.
+
+ECE on the 1,359 NFL games of 2021-2025 with a Vegas close is 0.0204 for
+the recalibrated ridge and 0.0130 for the ensemble (P15). The ensemble's MCE
+there is 0.432, from a confidence bin holding two games; because MCE takes
+the largest gap over any bin with at least one game, a value from a bin
+that small carries no weight.
+
+**Statcast, updated from the skill-block section above.** We checked
+Savant's pages on 2026-12-07:
+- The expected-statistics leaderboard (xwOBA, xERA, xBA) selects by whole
+  season only, with no as-of date. Used for in-season games, it would leak
+  end-of-season values into earlier ones.
+- Statcast Search takes a game-date range, and its CSV rows carry
+  `game_date` and `game_pk`, so a causal team or starter feature would have
+  to be aggregated from those rows, date by date.
+- Neither page says whether downloads need a key or how many rows one
+  request returns.
+
+Nothing in this section tests the totals model, so the skill-block
+section's view stands: we would try Statcast inputs on totals first, and
+the moneyline results here give no reason to try them there.
+
+**Deferred.** The epistemic term above treats two different models as an
+ensemble. The deep ensemble's own decomposition, from its five members'
+probabilities, needs a fresh ensemble walk-forward that saves each member,
+and we did not run it.
+
+**Found while doing this.** Each of these needs a decision, and none is
+fixed here:
+1. The live MLB rundown trains from 2015 (the `load_games` default), while
+   the frozen config described in the MLB section above is said to train
+   from 2008.
+2. `sp_short_il_diff` is in `MLB_FEATURE_COLS` but not in the live config.
+   Re-running `run_phase0` would add it silently.
+3. `run_phase0` rewrites `model_config.json` and `kalman_params.json` on
+   every run, `--tier-a` included.
+4. `run_phase0` prints the embargo NLL but does not include the 2% rule in
+   its gate check.
+5. The ridge behind the NFL Track Record tab on the site applies no
+   `RECAL_SCALE`, while the ensemble does, so the linear and ensemble ROI
+   figures in the NFL sections of this file are not calibrated alike. This
+   section's figures are not affected, because both models here are
+   recalibrated.
+
+**Result.** Per-season scaling produced no detected change in margin NLL
+for either model, and both scaled arms fail the gate. On MLB the
+validation curves for both penalties are flat, so the lasso screen keeps
+all 21 features and stability selection offers no error control. On NFL
+the screen consistently keeps team strength (through `kalman_diff` or its
+near-copy `pdiff_ewma_diff`), offensive rushing and quarterback
+familiarity, and the passing family adds little once those are in. We
+detect no information in model disagreement in three of the four samples;
+in the fourth, the ensemble scores better than a retuned ridge where they
+disagree most, by a margin that does not survive a change of comparison
+models and does not beat the Vegas close. None of this changes the mandate
+table below. In every market comparison here the market's Brier is lower
+than both models', by a detected margin against the NFL ridge and by an
+undetected one in MLB 2026.
+
 ### Where this leaves the mandate
 
 | Market | Result | Status |
