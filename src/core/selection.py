@@ -268,7 +268,8 @@ def stability_selection(X, y, block_key, alpha, sample_weight=None, n_sub=100, p
     q = float(selected.sum(axis=1).mean())
     bound = q ** 2 / ((2.0 * pi_thr - 1.0) * n_features)
     return {"pi": pi, "q": q, "bound": bound, "stable": pi >= pi_thr,
-            "pi_thr": pi_thr, "n_sub": n_sub, "n_blocks": len(blocks)}
+            "pi_thr": pi_thr, "n_sub": n_sub, "n_blocks": len(blocks),
+            "selected": selected}
 
 
 def on_grid_edge(grid, pick):
