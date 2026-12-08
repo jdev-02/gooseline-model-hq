@@ -29,34 +29,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from src.core.eval import brier_score, reliability_diagram  # noqa: E402
 from src.core.kalman import TeamKalman  # noqa: E402
 from src.core.walkforward import walk_forward, evaluate, tune  # noqa: E402
+from src.core.selection import LassoGaussian  # noqa: E402
 from src.mlb.baselines import p_home_from_dist  # noqa: E402
 from src.mlb.compile import load_games, load_team_game_stats, load_pitcher_game_stats, DATA  # noqa: E402
 from src.mlb.features import build_features, MLB_FEATURE_COLS, SKILL_COLS  # noqa: E402
 from src.mlb.park import build_park_factors, park_lookup  # noqa: E402
 
 VAL, TEST = 2022, (2023, 2024, 2025)
-
-
-class LassoGaussian:
-    """Same interface as LinearGaussianModel; L1 on the margin, sigma from
-    weighted residuals. lam here is sklearn's alpha."""
-    def __init__(self, lam=0.01):
-        self.lam = lam
-
-    def fit(self, X, y, sample_weight=None):
-        from sklearn.linear_model import Lasso
-        X = np.asarray(X, float); y = np.asarray(y, float)
-        self.mu_, self.sd_ = X.mean(0), X.std(0); self.sd_[self.sd_ == 0] = 1
-        Z = (X - self.mu_) / self.sd_
-        self.m_ = Lasso(alpha=self.lam, max_iter=5000).fit(Z, y, sample_weight=sample_weight)
-        w = np.ones(len(y)) if sample_weight is None else np.asarray(sample_weight)
-        res = y - self.m_.predict(Z)
-        self.sigma_ = float(np.sqrt(np.average(res ** 2, weights=w)))
-        return self
-
-    def predict_dist(self, X):
-        Z = (np.asarray(X, float) - self.mu_) / self.sd_
-        return self.m_.predict(Z), np.full(len(Z), self.sigma_)
 
 
 def run_arm(df, cols, label, model_factory=None, lam_grid=(10.0, 100.0, 1000.0)):
