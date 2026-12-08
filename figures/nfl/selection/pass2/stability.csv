@@ -1,0 +1,121 @@
+set,season,alpha,feature,family,pi,q,bound
+raw,2021,0.5,kalman_diff,team strength,0.99,5.46,4.140499999999999
+raw,2021,0.5,kalman_var,team strength,0.01,5.46,4.140499999999999
+raw,2021,0.5,pdiff_ewma_diff,point form,0.62,5.46,4.140499999999999
+raw,2021,0.5,off_pass_diff,passing,0.62,5.46,4.140499999999999
+raw,2021,0.5,off_rush_diff,rushing,0.74,5.46,4.140499999999999
+raw,2021,0.5,def_pass_diff,passing,0.05,5.46,4.140499999999999
+raw,2021,0.5,def_rush_diff,rushing,0.42,5.46,4.140499999999999
+raw,2021,0.5,cpoe_diff,passing,0.25,5.46,4.140499999999999
+raw,2021,0.5,rest_diff,context,0.16,5.46,4.140499999999999
+raw,2021,0.5,div_game,context,0.29,5.46,4.140499999999999
+raw,2021,0.5,qb_fam_diff,quarterback,0.98,5.46,4.140499999999999
+raw,2021,0.5,indoor,context,0.33,5.46,4.140499999999999
+raw,2022,0.5,kalman_diff,team strength,0.91,5.36,3.990222222222222
+raw,2022,0.5,kalman_var,team strength,0.04,5.36,3.990222222222222
+raw,2022,0.5,pdiff_ewma_diff,point form,0.85,5.36,3.990222222222222
+raw,2022,0.5,off_pass_diff,passing,0.29,5.36,3.990222222222222
+raw,2022,0.5,off_rush_diff,rushing,0.96,5.36,3.990222222222222
+raw,2022,0.5,def_pass_diff,passing,0.08,5.36,3.990222222222222
+raw,2022,0.5,def_rush_diff,rushing,0.16,5.36,3.990222222222222
+raw,2022,0.5,cpoe_diff,passing,0.28,5.36,3.990222222222222
+raw,2022,0.5,rest_diff,context,0.14,5.36,3.990222222222222
+raw,2022,0.5,div_game,context,0.17,5.36,3.990222222222222
+raw,2022,0.5,qb_fam_diff,quarterback,1.0,5.36,3.990222222222222
+raw,2022,0.5,indoor,context,0.48,5.36,3.990222222222222
+raw,2023,0.5,kalman_diff,team strength,0.99,4.86,3.2805
+raw,2023,0.5,kalman_var,team strength,0.0,4.86,3.2805
+raw,2023,0.5,pdiff_ewma_diff,point form,0.47,4.86,3.2805
+raw,2023,0.5,off_pass_diff,passing,0.61,4.86,3.2805
+raw,2023,0.5,off_rush_diff,rushing,0.96,4.86,3.2805
+raw,2023,0.5,def_pass_diff,passing,0.01,4.86,3.2805
+raw,2023,0.5,def_rush_diff,rushing,0.08,4.86,3.2805
+raw,2023,0.5,cpoe_diff,passing,0.02,4.86,3.2805
+raw,2023,0.5,rest_diff,context,0.06,4.86,3.2805
+raw,2023,0.5,div_game,context,0.1,4.86,3.2805
+raw,2023,0.5,qb_fam_diff,quarterback,1.0,4.86,3.2805
+raw,2023,0.5,indoor,context,0.56,4.86,3.2805
+raw,2024,0.5,kalman_diff,team strength,0.74,4.88,3.307555555555555
+raw,2024,0.5,kalman_var,team strength,0.04,4.88,3.307555555555555
+raw,2024,0.5,pdiff_ewma_diff,point form,0.95,4.88,3.307555555555555
+raw,2024,0.5,off_pass_diff,passing,0.47,4.88,3.307555555555555
+raw,2024,0.5,off_rush_diff,rushing,0.86,4.88,3.307555555555555
+raw,2024,0.5,def_pass_diff,passing,0.0,4.88,3.307555555555555
+raw,2024,0.5,def_rush_diff,rushing,0.15,4.88,3.307555555555555
+raw,2024,0.5,cpoe_diff,passing,0.0,4.88,3.307555555555555
+raw,2024,0.5,rest_diff,context,0.3,4.88,3.307555555555555
+raw,2024,0.5,div_game,context,0.18,4.88,3.307555555555555
+raw,2024,0.5,qb_fam_diff,quarterback,1.0,4.88,3.307555555555555
+raw,2024,0.5,indoor,context,0.19,4.88,3.307555555555555
+raw,2025,0.5,kalman_diff,team strength,0.98,5.72,4.544222222222221
+raw,2025,0.5,kalman_var,team strength,0.02,5.72,4.544222222222221
+raw,2025,0.5,pdiff_ewma_diff,point form,0.47,5.72,4.544222222222221
+raw,2025,0.5,off_pass_diff,passing,0.85,5.72,4.544222222222221
+raw,2025,0.5,off_rush_diff,rushing,0.99,5.72,4.544222222222221
+raw,2025,0.5,def_pass_diff,passing,0.01,5.72,4.544222222222221
+raw,2025,0.5,def_rush_diff,rushing,0.6,5.72,4.544222222222221
+raw,2025,0.5,cpoe_diff,passing,0.19,5.72,4.544222222222221
+raw,2025,0.5,rest_diff,context,0.33,5.72,4.544222222222221
+raw,2025,0.5,div_game,context,0.15,5.72,4.544222222222221
+raw,2025,0.5,qb_fam_diff,quarterback,1.0,5.72,4.544222222222221
+raw,2025,0.5,indoor,context,0.13,5.72,4.544222222222221
+Z,2021,0.5,kalman_diff,team strength,1.0,5.25,3.8281249999999996
+Z,2021,0.5,kalman_var,team strength,0.01,5.25,3.8281249999999996
+Z,2021,0.5,pdiff_ewma_diff,point form,0.45,5.25,3.8281249999999996
+Z,2021,0.5,off_pass_diff,passing,0.61,5.25,3.8281249999999996
+Z,2021,0.5,off_rush_diff,rushing,0.71,5.25,3.8281249999999996
+Z,2021,0.5,def_pass_diff,passing,0.08,5.25,3.8281249999999996
+Z,2021,0.5,def_rush_diff,rushing,0.34,5.25,3.8281249999999996
+Z,2021,0.5,cpoe_diff,passing,0.28,5.25,3.8281249999999996
+Z,2021,0.5,rest_diff,context,0.17,5.25,3.8281249999999996
+Z,2021,0.5,div_game,context,0.28,5.25,3.8281249999999996
+Z,2021,0.5,qb_fam_diff,quarterback,0.98,5.25,3.8281249999999996
+Z,2021,0.5,indoor,context,0.34,5.25,3.8281249999999996
+Z,2022,0.5,kalman_diff,team strength,0.97,5.2,3.7555555555555555
+Z,2022,0.5,kalman_var,team strength,0.03,5.2,3.7555555555555555
+Z,2022,0.5,pdiff_ewma_diff,point form,0.7,5.2,3.7555555555555555
+Z,2022,0.5,off_pass_diff,passing,0.26,5.2,3.7555555555555555
+Z,2022,0.5,off_rush_diff,rushing,0.95,5.2,3.7555555555555555
+Z,2022,0.5,def_pass_diff,passing,0.06,5.2,3.7555555555555555
+Z,2022,0.5,def_rush_diff,rushing,0.13,5.2,3.7555555555555555
+Z,2022,0.5,cpoe_diff,passing,0.31,5.2,3.7555555555555555
+Z,2022,0.5,rest_diff,context,0.14,5.2,3.7555555555555555
+Z,2022,0.5,div_game,context,0.17,5.2,3.7555555555555555
+Z,2022,0.5,qb_fam_diff,quarterback,1.0,5.2,3.7555555555555555
+Z,2022,0.5,indoor,context,0.48,5.2,3.7555555555555555
+Z,2023,0.5,kalman_diff,team strength,0.99,4.63,2.9773472222222215
+Z,2023,0.5,kalman_var,team strength,0.0,4.63,2.9773472222222215
+Z,2023,0.5,pdiff_ewma_diff,point form,0.29,4.63,2.9773472222222215
+Z,2023,0.5,off_pass_diff,passing,0.58,4.63,2.9773472222222215
+Z,2023,0.5,off_rush_diff,rushing,0.96,4.63,2.9773472222222215
+Z,2023,0.5,def_pass_diff,passing,0.0,4.63,2.9773472222222215
+Z,2023,0.5,def_rush_diff,rushing,0.07,4.63,2.9773472222222215
+Z,2023,0.5,cpoe_diff,passing,0.02,4.63,2.9773472222222215
+Z,2023,0.5,rest_diff,context,0.06,4.63,2.9773472222222215
+Z,2023,0.5,div_game,context,0.1,4.63,2.9773472222222215
+Z,2023,0.5,qb_fam_diff,quarterback,1.0,4.63,2.9773472222222215
+Z,2023,0.5,indoor,context,0.56,4.63,2.9773472222222215
+Z,2024,0.5,kalman_diff,team strength,0.87,4.87,3.294013888888889
+Z,2024,0.5,kalman_var,team strength,0.03,4.87,3.294013888888889
+Z,2024,0.5,pdiff_ewma_diff,point form,0.88,4.87,3.294013888888889
+Z,2024,0.5,off_pass_diff,passing,0.46,4.87,3.294013888888889
+Z,2024,0.5,off_rush_diff,rushing,0.86,4.87,3.294013888888889
+Z,2024,0.5,def_pass_diff,passing,0.0,4.87,3.294013888888889
+Z,2024,0.5,def_rush_diff,rushing,0.11,4.87,3.294013888888889
+Z,2024,0.5,cpoe_diff,passing,0.0,4.87,3.294013888888889
+Z,2024,0.5,rest_diff,context,0.3,4.87,3.294013888888889
+Z,2024,0.5,div_game,context,0.18,4.87,3.294013888888889
+Z,2024,0.5,qb_fam_diff,quarterback,1.0,4.87,3.294013888888889
+Z,2024,0.5,indoor,context,0.18,4.87,3.294013888888889
+Z,2025,0.5,kalman_diff,team strength,0.99,5.61,4.371125
+Z,2025,0.5,kalman_var,team strength,0.03,5.61,4.371125
+Z,2025,0.5,pdiff_ewma_diff,point form,0.4,5.61,4.371125
+Z,2025,0.5,off_pass_diff,passing,0.71,5.61,4.371125
+Z,2025,0.5,off_rush_diff,rushing,0.99,5.61,4.371125
+Z,2025,0.5,def_pass_diff,passing,0.04,5.61,4.371125
+Z,2025,0.5,def_rush_diff,rushing,0.58,5.61,4.371125
+Z,2025,0.5,cpoe_diff,passing,0.24,5.61,4.371125
+Z,2025,0.5,rest_diff,context,0.33,5.61,4.371125
+Z,2025,0.5,div_game,context,0.16,5.61,4.371125
+Z,2025,0.5,qb_fam_diff,quarterback,1.0,5.61,4.371125
+Z,2025,0.5,indoor,context,0.14,5.61,4.371125
