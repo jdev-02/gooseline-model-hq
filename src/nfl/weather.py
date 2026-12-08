@@ -195,7 +195,12 @@ if __name__ == "__main__":
     sub = ap.add_subparsers(dest="cmd", required=True)
     b = sub.add_parser("backfill")
     b.add_argument("--first-season", type=int, default=2010)
+    b.add_argument("--latest-season", action="store_true",
+                   help="only the newest season in games.csv (the daily job)")
     b.add_argument("--pause", type=float, default=1.0)
     a = ap.parse_args()
     if a.cmd == "backfill":
-        backfill(first_season=a.first_season, pause=a.pause)
+        first = a.first_season
+        if a.latest_season:
+            first = int(pd.read_csv(ROOT / "data" / "nfl" / "games.csv", usecols=["season"])["season"].max())
+        backfill(first_season=first, pause=a.pause)

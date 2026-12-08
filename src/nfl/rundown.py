@@ -309,6 +309,11 @@ def rundown(games_path="data/nfl/games.csv", stats_path="data/nfl/team_game_stat
     sigma = RECAL_SCALE * np.sqrt(ale + epi)
     p_home = norm_cdf(mu / sigma)
 
+    # Weather layer (#26): computed beside the base, never instead of it.
+    # Display and log only: every verdict below still comes from p_home.
+    from src.nfl.weather_layer import live_adjust, TERMS as WX_TERMS
+    wxl = live_adjust(df, upcoming.index, mu, sigma)
+
     prices, price_source = {}, "snapshot log"
     if use_live_prices:
         prices = live_prices_nfl()
@@ -346,6 +351,17 @@ def rundown(games_path="data/nfl/games.csv", stats_path="data/nfl/team_game_stat
                "price_age_min": None,
                "spread_line": getattr(row, "spread_line", None),
                "kick_iso": _kick_iso(row)}
+        p_wx = None
+        if wxl is not None:
+            w = wxl.iloc[j]
+            p_wx = float(w["p_home_wx"])
+            rec.update({"p_home_wx": round(p_wx, 3), "mu_wx_delta": round(float(w["mu_wx_delta"]), 2),
+                        "sigma_wx_mult": round(float(w["sigma_wx_mult"]), 3), "wx_src": w["wx_src"],
+                        "wx_temp": round(float(w["wx_temp"]), 1), "wx_wind": round(float(w["wx_wind"]), 1),
+                        "wx_gust": None if pd.isna(w["wx_gust"]) else round(float(w["wx_gust"]), 1),
+                        "wx_precip": None if pd.isna(w["wx_precip"]) else round(float(w["wx_precip"]), 2),
+                        **{f"wx_c_{t}": round(float(w[f"wx_c_{t}"]), 2) for t in WX_TERMS},
+                        "coef_version": w["coef_version"]})
         ev = match_event(prices, row.away_team, row.home_team)
         if ev:
             side = None
@@ -356,6 +372,8 @@ def rundown(games_path="data/nfl/games.csv", stats_path="data/nfl/team_game_stat
                 rec["mkt_home"] = hp["ask"]
                 if e_home > edge_threshold:
                     side = (row.home_team, e_home)
+                if p_wx is not None:   # shown beside the base edge; decides nothing
+                    rec["edge_wx_home"] = round(p_wx - hp["ask"] - kalshi_fee(hp["ask"]), 3)
             if ap and ap.get("ask") is not None:
                 # Logged so the paper trade settles away-side bets at the
                 # price the model judged, not at 1 - home_ask (the away bid).
@@ -363,6 +381,8 @@ def rundown(games_path="data/nfl/games.csv", stats_path="data/nfl/team_game_stat
                 e_away = (1 - p_home[j]) - ap["ask"] - kalshi_fee(ap["ask"])
                 if e_away > edge_threshold and (side is None or e_away > side[1]):
                     side = (row.away_team, e_away)
+                if p_wx is not None:
+                    rec["edge_wx_away"] = round((1 - p_wx) - ap["ask"] - kalshi_fee(ap["ask"]), 3)
             asof = (hp or {}).get("asof") or (ap or {}).get("asof")
             age = ((now - pd.Timestamp(asof)).total_seconds() / 60.0
                    if asof is not None else None)

@@ -69,6 +69,14 @@ jobs:
         # Not fatal: before week 1 nflverse has not published this file yet.
         continue-on-error: true
         run: uv run python src/nfl/prep_pbp.py --refresh-latest --games data/nfl/games.csv --cache data/nfl/team_game_stats.csv
+      - name: weather layer inputs
+        # Issue #26: style stats from the parquet the EPA step just fetched,
+        # and ERA5 weather for games played at least six days ago. Not fatal:
+        # without them the layer falls back to monthly averages and says so.
+        continue-on-error: true
+        run: |
+          uv run python src/nfl/prep_pbp.py --style-refresh-latest --games data/nfl/games.csv
+          uv run python -m src.nfl.weather backfill --latest-season
       - name: rundown
         run: uv run python -m src.nfl.rundown --days 8
       - name: health gate (data)
@@ -95,7 +103,7 @@ jobs:
         run: |
           git config user.name "model-hq-bot"
           git config user.email "actions@users.noreply.github.com"
-          git add data/nfl/games.csv data/nfl/team_game_stats.csv data/nfl/rundown_log.csv data/nfl/health.json || true
+          git add data/nfl/games.csv data/nfl/team_game_stats.csv data/nfl/rundown_log.csv data/nfl/health.json data/nfl/team_game_style.csv data/nfl/game_weather.csv || true
           git diff --cached --quiet && exit 0
           git commit -m "data(nfl): daily rundown $(date -u +%Y-%m-%dT%H:%MZ)"
           for i in 1 2 3; do
