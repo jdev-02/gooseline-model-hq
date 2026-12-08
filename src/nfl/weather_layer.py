@@ -258,15 +258,20 @@ def describe(rec, home, away):
     if src == "neutral_site":
         return ("Weather: neutral-site games are left out of our weather testing, "
                 "so weather does not change our win chance.")
-    bits = [f"{rec['wx_temp']:.0f}°F", f"wind {rec['wx_wind']:.0f} mph"]
+    # A reading can be missing (a forecast without wind, a month with no
+    # history); leave it out rather than print "nan".
+    t, wd = rec.get("wx_temp"), rec.get("wx_wind")
+    bits = ([f"{t:.0f}°F"] if t is not None and not pd.isna(t) else []) + \
+           ([f"wind {wd:.0f} mph"] if wd is not None and not pd.isna(wd) else [])
     pr = rec.get("wx_precip")
     if pr is not None and not pd.isna(pr):
         inches = pr / 25.4
         bits.append(f"{inches:.2f} inches of rain during the game" if pr >= 0.1 else "no rain")
     if src == "forecast":
-        head = "Game-time forecast (Open-Meteo): " + ", ".join(bits) + "."
+        head = "Game-time forecast (Open-Meteo)" + (": " + ", ".join(bits) if bits else "") + "."
     else:
-        head = "No forecast yet. Typical outdoor NFL weather for the game's month (Open-Meteo): " + ", ".join(bits) + "."
+        head = ("No forecast yet. Typical outdoor NFL weather for the game's month (Open-Meteo)"
+                + (": " + ", ".join(bits) if bits else "") + ".")
     pb, pa = rec.get("p_home"), rec.get("p_home_wx")
     if pb is None or pa is None or pd.isna(pa):
         return head
