@@ -44,8 +44,9 @@ LAYER_PATH = ROOT / "data" / "nfl" / "weather_layer.json"
 STYLE_COLS = ["off_air_ypa", "def_air_ypa", "off_pass_oe", "off_giveaway", "def_takeaway"]
 STYLE_HALF_LIFE = 8
 TERMS = ["rain_x_run", "wind_x_air", "cold_x_pass", "rain_x_ball"]
-LABELS = {"rain_x_run": "rain x run game", "wind_x_air": "wind x deep passing",
-          "cold_x_pass": "cold x pass-heavy", "rain_x_ball": "rain x ball security"}
+# Plain-English names for the game card; a lay reader never sees the term ids.
+LABELS = {"rain_x_run": "rain and the run game", "wind_x_air": "wind and deep passing",
+          "cold_x_pass": "cold and pass-heavy offenses", "rain_x_ball": "rain and ball security"}
 
 
 # ---- matchup traits -------------------------------------------------------
@@ -246,26 +247,37 @@ def live_adjust(frame, upcoming_index, mu, sigma, session=None, cfg=None):
 
 
 def describe(rec, home, away):
-    """One plain line for the game card. The base is always shown."""
+    """One plain line for the game card, for a reader who knows football but
+    not the model. Our own win chance is always shown, with or without the
+    weather; the weather figure never replaces it."""
     src = rec.get("wx_src")
     if src in (None, "") or (isinstance(src, float) and np.isnan(src)):
         return None
     if src == "indoor":
-        return "Weather: under a roof, so the weather layer does not apply."
+        return "Weather: played under a roof, so weather does not change our numbers."
     if src == "neutral_site":
-        return "Weather: neutral-site game, not covered by the weather layer."
+        return ("Weather: neutral-site game. We only track weather at NFL home "
+                "stadiums, so it does not change our numbers.")
     bits = [f"{rec['wx_temp']:.0f}°F", f"wind {rec['wx_wind']:.0f} mph"]
     pr = rec.get("wx_precip")
     if pr is not None and not pd.isna(pr):
-        bits.append(f"rain {pr:.1f} mm" if pr >= 0.1 else "dry")
-    head = f"Weather ({'forecast' if src == 'forecast' else 'monthly average, no forecast yet'}, Open-Meteo): " + ", ".join(bits) + "."
+        inches = pr / 25.4
+        bits.append(f"{inches:.2f} in of rain during the game" if pr >= 0.1 else "no rain")
+    if src == "forecast":
+        head = "Game-time forecast (Open-Meteo): " + ", ".join(bits) + "."
+    else:
+        head = "No forecast yet. Typical for this month (Open-Meteo): " + ", ".join(bits) + "."
     pb, pa = rec.get("p_home"), rec.get("p_home_wx")
     if pb is None or pa is None or pd.isna(pa):
         return head
     terms = [(LABELS[t], rec.get(f"wx_c_{t}", 0.0)) for t in TERMS]
     terms = [(lab, v) for lab, v in terms if v is not None and not pd.isna(v) and abs(v) >= 0.05]
     if not terms:
-        return head + f" No weather term has earned weight; {home} stays at {pb * 100:.1f}%."
-    # Each term is named with the team it helps, in percentage points.
-    named = "; ".join(f"{lab}: {home if v > 0 else away} {abs(v):+.1f}" for lab, v in terms)
-    return head + (f" Base {home} {pb * 100:.1f}% → weather-adjusted {pa * 100:.1f}% ({named}).")
+        return head + (f" Weather has shown no measurable effect in our testing, so our "
+                       f"win chance for the {home} stays at {pb * 100:.1f}%.")
+    # Each effect is named with the team it helps, in percentage points of
+    # win chance (not points on the scoreboard).
+    named = "; ".join(f"{lab}: {abs(v):.1f} percentage points toward the {home if v > 0 else away}"
+                      for lab, v in terms)
+    return head + (f" With the weather, our win chance for the {home} moves from "
+                   f"{pb * 100:.1f}% to {pa * 100:.1f}% ({named}).")
