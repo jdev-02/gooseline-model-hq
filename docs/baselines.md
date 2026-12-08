@@ -132,6 +132,74 @@ need new inputs (injury reports, weather, line movement), not a better fit.
 Kalshi tracks Vegas within about 1.2 cents on NFL moneylines (max 3.3c over
 week 1, 2026), so there is no Kalshi-specific mispricing to exploit either.
 
+### Weather layer, issue #26 (`ops/backtest_nfl_weather_layer.py`, run 2026-12-07)
+
+The section above says an NFL edge would need new inputs, weather among them.
+This tests weather as an adjustment on top of the margin model, never inside
+it. Four interaction terms were fixed before any result was seen: rain × run
+game, wind × deep passing, cold × pass-heavy, rain × ball security. They are
+fitted by OLS on the deep ensemble's walk-forward residuals (2012-2026, refit
+weekly), in natural units with no intercept, so a roof or a dry, calm, mild
+day contributes zero.
+
+**Inputs.** Open-Meteo ERA5 weather covers every outdoor home game since
+2010, 3,008 games, over kickoff to three hours after. Against the
+stadium-reported temperature in games.csv it gives r = 0.977 over 2,830
+games, with no season below 0.958. When the play-by-play weather text
+mentions rain or snow, ERA5 shows at least 0.5 mm 77% of the time; when the
+text is silent, 9%. Style traits (air yards per attempt, pass rate over
+expected, giveaways) are lagged 8-game EWMAs from nflverse play-by-play.
+
+**Selection, tuning seasons 2014-2021** (2,064 games, 1,473 outdoor).
+Gaussian NLL gain per game, + is better, 95% CI by resampling weeks. A term
+keeps a weight only if dropping it costs a CI that excludes zero.
+
+| Term | Alone vs base | Cost of dropping it | Weight |
+|---|---|---|---|
+| rain × run game | −0.0006 [−0.0052, +0.0048] | −0.0002 [−0.0052, +0.0055] | 0 |
+| gust × deep passing | −0.0012 [−0.0027, +0.0003] | −0.0010 [−0.0024, +0.0002] | 0 |
+| cold × pass-heavy | −0.0004 [−0.0013, +0.0004] | −0.0003 [−0.0011, +0.0004] | 0 |
+| rain × ball security | −0.0001 [−0.0006, +0.0005] | +0.0003 [−0.0011, +0.0017] | 0 |
+| all four together | −0.0018 [−0.0075, +0.0041] | | |
+
+Every term makes the out-of-sample fit slightly worse, and none clears the
+bar. Gusts beat sustained wind on the point estimate; neither helps. The same
+selection run on the ridge model's residuals also gives every term zero.
+
+**Sigma.** σ·exp(γ·w), fitted by maximum likelihood: rain −0.0014 [−0.0045,
++0.0019], wind −0.0034 [−0.0084, +0.0021]. Bad weather does not measurably
+widen the margin distribution, which matches upstream's totals finding.
+
+**Market gate** (2012-2021, residual against the Vegas line). Three terms are
+flat. Rain × ball security comes out at −107 [−205, −10] points per unit
+against Vegas, but −75 [−187, +24] against the model. With eight intervals,
+one excluding zero happens by chance about a third of the time, so this is
+noted, not acted on.
+
+**Holdout 2022-2025** (1,087 games), not looked at until the selection was
+frozen. With no terms the layer equals the base. For reference only, with
+all four terms forced in:
+
+| | Base | All four terms | Vegas |
+|---|---|---|---|
+| Brier | 0.2220 | 0.2219 | **0.2102** |
+| Moneyline vs Vegas, edge ≥ 4% | 708 bets, −8.7% | 720 bets, −9.9% | |
+| Spread, flagged bets at −110 | 544 bets, −4.9% | 555 bets, −3.7% | |
+| Best blend weight on the model | 0.00 | 0.00 | |
+
+Outdoor games alone (695): Brier 0.2245 for both; moneyline −1.9% base,
+−4.2% with the terms. These grades use observed weather, which flatters the
+layer compared with the forecasts it gets live, and it still does not help.
+
+**2026 at Kalshi's decision-time asks** (168 games from `rundown_log.csv`):
+base −9.8% on 94 bets; the layer moves nothing.
+
+**Result: the layer ships with every weight at zero.** `data/nfl/weather_layer.json`
+holds the zeros. The rundown logs each game's forecast and the unchanged
+adjusted probability, and the game card says no weather term has earned
+weight. Verdicts never used the layer in Phase 1 anyway. Re-running the
+script refits everything; a term gets a weight only by clearing the same gate.
+
 ### MLB moneyline against Kalshi (`ops/backtest_mlb_market.py`, run 2026-09-11)
 
 Every game the daily run priced since 2026-08-27, not just the flagged ones,
