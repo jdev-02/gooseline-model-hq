@@ -1,0 +1,3 @@
+arm,tuned,recal,nll,rmse,brier,calib,nll_embargo,beats_baselines,calib_ok,embargo_pct,embargo_ok,nll_gain_vs_current,gain_ci
+current (live set),"{'half_life_seasons': inf, 'lam': 10.0}",0.875,2.907318112328594,4.429406487653949,0.24355591135337523,0.07303942524094964,2.907299679547283,True,True,-0.0006340132245219104,True,0.0,
+season Z-scored,"{'half_life_seasons': inf, 'lam': 10.0}",0.7999999999999999,2.907275626063711,4.429250625548375,0.24344019310463402,0.08481725571969034,2.907259660951855,True,True,-0.0005491433874710563,True,4.2486264883358004e-05,"[-0.0003, +0.0004]"
