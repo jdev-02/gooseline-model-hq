@@ -493,7 +493,7 @@ The experiment scripts write only under `figures/` and never call
 `run_phase0`, so no live model or config changes.
 
 The experiment ran twice. The first pass appeared under this heading at
-commit 2305ba3 (PR #75), and its outputs remain in `figures/*/selection`.
+commit 15b557f (PR #75), and its outputs remain in `figures/*/selection`.
 Its defects are listed in `docs/prereg_selection_pass2.md`, which we
 committed, with fifteen predictions, before the second pass ran. The second
 pass adds ECE, recalibration for every model, an embargo of one full refit
