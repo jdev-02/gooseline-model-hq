@@ -150,7 +150,7 @@ def test_describe_always_shows_the_base():
     s = wl.describe(rec, "Commanders", "Giants")
     assert "52.9%" in s and "54.1%" in s
     assert "rain and the run game: 1.2 percentage points toward the Commanders" in s
-    assert "Open-Meteo" in s and "0.12 in of rain" in s
+    assert "Open-Meteo" in s and "0.12 inches of rain" in s
     rec0 = dict(rec, p_home_wx=0.529, wx_c_rain_x_run=0.0)
     s0 = wl.describe(rec0, "Commanders", "Giants")
     assert "win chance for the Commanders stays at 52.9%" in s0

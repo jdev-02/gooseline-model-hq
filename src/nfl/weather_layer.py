@@ -254,19 +254,19 @@ def describe(rec, home, away):
     if src in (None, "") or (isinstance(src, float) and np.isnan(src)):
         return None
     if src == "indoor":
-        return "Weather: played under a roof, so weather does not change our numbers."
+        return "Weather: this stadium has a roof, so weather does not change our win chance."
     if src == "neutral_site":
-        return ("Weather: neutral-site game. We only track weather at NFL home "
-                "stadiums, so it does not change our numbers.")
+        return ("Weather: neutral-site games are left out of our weather testing, "
+                "so weather does not change our win chance.")
     bits = [f"{rec['wx_temp']:.0f}°F", f"wind {rec['wx_wind']:.0f} mph"]
     pr = rec.get("wx_precip")
     if pr is not None and not pd.isna(pr):
         inches = pr / 25.4
-        bits.append(f"{inches:.2f} in of rain during the game" if pr >= 0.1 else "no rain")
+        bits.append(f"{inches:.2f} inches of rain during the game" if pr >= 0.1 else "no rain")
     if src == "forecast":
         head = "Game-time forecast (Open-Meteo): " + ", ".join(bits) + "."
     else:
-        head = "No forecast yet. Typical for this month (Open-Meteo): " + ", ".join(bits) + "."
+        head = "No forecast yet. Typical outdoor NFL weather for the game's month (Open-Meteo): " + ", ".join(bits) + "."
     pb, pa = rec.get("p_home"), rec.get("p_home_wx")
     if pb is None or pa is None or pd.isna(pa):
         return head
@@ -279,5 +279,5 @@ def describe(rec, home, away):
     # win chance (not points on the scoreboard).
     named = "; ".join(f"{lab}: {abs(v):.1f} percentage points toward the {home if v > 0 else away}"
                       for lab, v in terms)
-    return head + (f" With the weather, our win chance for the {home} moves from "
+    return head + (f" Adding the forecast, our win chance for the {home} moves from "
                    f"{pb * 100:.1f}% to {pa * 100:.1f}% ({named}).")
