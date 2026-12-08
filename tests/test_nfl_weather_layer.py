@@ -147,9 +147,13 @@ def test_describe_always_shows_the_base():
     rec = {"wx_src": "forecast", "wx_temp": 41.0, "wx_wind": 18.0, "wx_precip": 3.0,
            "p_home": 0.529, "p_home_wx": 0.541, "wx_c_rain_x_run": 1.2,
            "wx_c_wind_x_air": 0.0, "wx_c_cold_x_pass": -0.01, "wx_c_rain_x_ball": 0.0}
-    s = wl.describe(rec, "WAS", "NYG")
-    assert "52.9%" in s and "54.1%" in s and "rain x run game: WAS +1.2" in s
-    assert "Open-Meteo" in s
+    s = wl.describe(rec, "Commanders", "Giants")
+    assert "52.9%" in s and "54.1%" in s
+    assert "rain and the run game: 1.2 percentage points toward the Commanders" in s
+    assert "Open-Meteo" in s and "0.12 in of rain" in s
     rec0 = dict(rec, p_home_wx=0.529, wx_c_rain_x_run=0.0)
-    assert "52.9%" in wl.describe(rec0, "WAS", "NYG")
-    assert "roof" in wl.describe({"wx_src": "indoor"}, "DET", "GB")
+    s0 = wl.describe(rec0, "Commanders", "Giants")
+    assert "win chance for the Commanders stays at 52.9%" in s0
+    clim = wl.describe(dict(rec0, wx_src="climatology", wx_precip=float("nan")), "Commanders", "Giants")
+    assert clim.startswith("No forecast yet") and "rain" not in clim
+    assert "roof" in wl.describe({"wx_src": "indoor"}, "Lions", "Packers")
