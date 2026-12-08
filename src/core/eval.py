@@ -5,12 +5,16 @@
 - assert_no_leakage() trips a loud failure on RMSE=0 or R^2~=1.0.
 - Brier score + reliability diagram, because a model that outputs
   probabilities has to be calibrated before any of them are trusted.
+- ECE and MCE in the hollance/reliability-diagrams convention, and a
+  validation-NLL choice of the sigma recalibration scale.
 """
 
 from __future__ import annotations
 
 import numpy as np
 import matplotlib.pyplot as plt
+import pandas as pd
+from scipy.stats import norm
 from sklearn.metrics import (
     mean_squared_error,
     mean_absolute_error,
@@ -177,3 +181,107 @@ def reliability_diagram(
         plt.show()
 
     return fig, rows
+
+
+# --------------- Calibration error and recalibration (CS4323) ---------------
+
+# a probability exactly 0 or 1 makes log loss infinite on one wrong game;
+# flooring keeps a confident miss very costly but finite
+PROBABILITY_FLOOR = 1e-12
+
+
+def binary_nll(p_pred, y_true_binary) -> float:
+    """Mean log loss of a {0,1} outcome under predicted probability p."""
+    safe = np.clip(np.asarray(p_pred, dtype=np.float64), PROBABILITY_FLOOR, 1.0 - PROBABILITY_FLOOR)
+    y64 = np.asarray(y_true_binary, dtype=np.float64)
+    per_row = -(y64 * np.log(safe) + (1.0 - y64) * np.log(1.0 - safe))
+    return float(per_row.mean())
+
+
+def reliability_bins(p_pred, y_true_binary, n_bins=10):
+    """Bin games by the confidence of the predicted side and report, per bin,
+    how confident the model was on average and how often it was right.
+
+    Follows compute_calibration in hollance/reliability-diagrams: confidence
+    is the probability of the predicted side (max(p, 1-p) on a binary
+    outcome), bins are equal width on [0, 1] with the right edge inclusive
+    (np.digitize(..., right=True)), and a bin with zero games stays in the
+    list at count 0 so a figure can show the gap.
+
+    This is a different view from reliability_diagram above, which bins the
+    home probability itself; that one shows home bias, this one is the
+    convention ECE is reported in.
+    """
+    p = np.asarray(p_pred, dtype=np.float64)
+    y = np.asarray(y_true_binary)
+    predicted = (p > 0.5).astype(np.int32)
+    confidences = np.where(predicted == 1, p, 1.0 - p)
+
+    edges = np.linspace(0.0, 1.0, n_bins + 1)
+    indices = np.digitize(confidences, edges, right=True)
+    # shift to zero-based bins and clamp, so a confidence of exactly 0 or 1
+    # lands in the first or last bin, matching compute_calibration
+    indices = np.clip(indices - 1, 0, n_bins - 1)
+    correct = predicted == y.astype(np.int32)
+
+    bins = []
+    for bin_index in range(n_bins):
+        in_bin = indices == bin_index
+        count = int(in_bin.sum())
+        bins.append({
+            "lower": float(edges[bin_index]),
+            "upper": float(edges[bin_index + 1]),
+            "count": count,
+            "mean_confidence": float(confidences[in_bin].mean()) if count else 0.0,
+            "accuracy": float(correct[in_bin].mean()) if count else 0.0,
+        })
+    return bins
+
+
+def expected_calibration_error(bins, n_rows):
+    """Expected and maximum calibration error from reliability_bins.
+
+    ECE is the count-weighted mean gap between a bin's accuracy and its mean
+    confidence; MCE is the largest gap over bins that hold any games. An
+    empty bin adds nothing to ECE because its weight (count / n_rows) is 0.
+    """
+    n_rows = max(n_rows, 1)
+    weighted_total = 0.0
+    populated_gaps = []
+    for b in bins:
+        gap = abs(b["accuracy"] - b["mean_confidence"])
+        weighted_total += gap * b["count"]
+        if b["count"] > 0:
+            populated_gaps.append(gap)
+    ece = float(weighted_total / n_rows)
+    mce = float(max(populated_gaps)) if populated_gaps else 0.0
+    return ece, mce
+
+
+def select_recal_scale(y_true_binary, mu, sigma, grid=None):
+    """Choose c in p_home = Phi(mu / (c * sigma)) by validation binary NLL.
+
+    The margin model's sigma is fit to margin residuals, and nothing makes
+    that the width that gives calibrated win probabilities. Selecting c on
+    the validation season's log loss, never the test seasons', makes the
+    calibration step part of the model rather than a post hoc fix. Returns
+    the chosen scale and the full table, so an end-of-grid pick is visible.
+    """
+    if grid is None:
+        grid = np.linspace(0.7, 1.5, 33)
+    mu = np.asarray(mu, dtype=np.float64)
+    sigma = np.asarray(sigma, dtype=np.float64)
+    table = []
+    best_scale, best_nll = None, float("inf")
+    for scale in grid:
+        p_home = norm.cdf(mu / (scale * sigma))
+        nll = binary_nll(p_home, y_true_binary)
+        table.append({"scale": float(scale), "binary_nll": nll})
+        if nll < best_nll:
+            best_nll, best_scale = nll, float(scale)
+    # a NaN NLL never wins the comparison above, so an all-NaN grid would
+    # leave no pick; fail here, where the cause is known
+    if best_scale is None:
+        raise RuntimeError("select_recal_scale: every grid point gave a NaN log loss")
+    return best_scale, pd.DataFrame(table)
+

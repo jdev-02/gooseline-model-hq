@@ -24,19 +24,26 @@ import pandas as pd
 def _running_var(x, dates):
     """Variance of the non-missing x on dates strictly before each row's
     date, plus the count behind it. ddof=1; NaN when fewer than 2 rows."""
-    ok = ~np.isnan(x)
+    observed = ~np.isnan(x)
     days = pd.Index(np.unique(dates))
-    pos = days.get_indexer(dates)
-    n_d = np.bincount(pos[ok], minlength=len(days)).astype(float)
-    s_d = np.bincount(pos[ok], weights=x[ok], minlength=len(days))
-    q_d = np.bincount(pos[ok], weights=x[ok] ** 2, minlength=len(days))
-    # totals over strictly earlier dates
-    n_b = np.concatenate([[0.0], np.cumsum(n_d)[:-1]])
-    s_b = np.concatenate([[0.0], np.cumsum(s_d)[:-1]])
-    q_b = np.concatenate([[0.0], np.cumsum(q_d)[:-1]])
+    day_of_row = days.get_indexer(dates)
+    # per-date count, sum and sum of squares of the observed values
+    count_per_day = np.bincount(day_of_row[observed], minlength=len(days)).astype(float)
+    sum_per_day = np.bincount(day_of_row[observed], weights=x[observed], minlength=len(days))
+    sumsq_per_day = np.bincount(day_of_row[observed], weights=x[observed] ** 2, minlength=len(days))
+    # running totals shifted by one date, so a date sees only strictly
+    # earlier dates and games on the same day never see each other
+    count_before = np.concatenate([[0.0], np.cumsum(count_per_day)[:-1]])
+    sum_before = np.concatenate([[0.0], np.cumsum(sum_per_day)[:-1]])
+    sumsq_before = np.concatenate([[0.0], np.cumsum(sumsq_per_day)[:-1]])
+    # sample variance, ddof=1: (sum of squares - sum^2 / n) / (n - 1)
+    safe_count = np.maximum(count_before, 1)
     with np.errstate(invalid="ignore", divide="ignore"):
-        var = np.where(n_b >= 2, (q_b - s_b ** 2 / np.maximum(n_b, 1)) / (n_b - 1), np.nan)
-    return np.maximum(var, 0.0)[pos], n_b[pos]
+        centered_sumsq = sumsq_before - sum_before ** 2 / safe_count
+        var = np.where(count_before >= 2, centered_sumsq / (count_before - 1), np.nan)
+    # round-off can push a near-zero variance slightly negative
+    var = np.maximum(var, 0.0)
+    return var[day_of_row], count_before[day_of_row]
 
 
 def causal_season_scale(df, cols, season_col="season", date_col="gameday",
@@ -54,12 +61,21 @@ def causal_season_scale(df, cols, season_col="season", date_col="gameday",
             var_cur, n = _running_var(xs, dates[idx])
             if prev_var is not None:
                 cur = np.nan_to_num(var_cur, nan=0.0)
-                w = n / (n + n0) if n0 > 0 else (n >= 2).astype(float)
+                # weight on this season's running variance: near 0 on opening
+                # day, so the prior season carries the scale until n is large
+                if n0 > 0:
+                    w = n / (n + n0)
+                else:
+                    w = (n >= 2).astype(float)
                 var = w * cur + (1 - w) * prev_var
             else:
+                # no prior season: wait for min_n games rather than divide by
+                # the spread of a handful
                 var = np.where(n >= min_n, var_cur, np.nan)
             sd = np.sqrt(var)
-            scale = np.where(np.isfinite(sd) & (sd > 0), sd, 1.0)
+            # an undefined or zero spread leaves the value unscaled
+            usable = np.isfinite(sd) & (sd > 0)
+            scale = np.where(usable, sd, 1.0)
             z[idx] = xs / scale
             full = xs[~np.isnan(xs)]
             if len(full) >= 2 and np.var(full, ddof=1) > 0:
