@@ -1,13 +1,22 @@
 """Phase 0 for MLB: Kalman tuning, baselines, linear walk-forward, calibration.
 
-  uv run python -m src.mlb.run_phase0 [--tier-a] [--quick]
+  uv run python -m src.mlb.run_phase0 [--tier-a] [--quick]   # evaluate
+  uv run python -m src.mlb.run_phase0 --promote              # make it live
 
-Writes docs/baselines.md rows and figures/mlb/phase0/*. Tune on 2022 only;
-headline test seasons 2023-2025.
+Tune on 2022 only; headline test seasons 2023-2025. A run writes
+figures/mlb/phase0/*, including model_config.candidate.json, and prints how
+the candidate differs from the live config. It never touches the live files.
+
+--promote copies the saved candidate into data/mlb/model_config.json and
+kalman_params.json, without re-running, so the diff can be read first. It
+refuses a candidate that failed the gate or came from --tier-a or --quick.
+Until 2026-12 every run overwrote the live config, which meant a Tier A run
+would have swapped the moneyline model to schedule-only features.
 """
 import argparse
 import json
-import os
+import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 import matplotlib
@@ -28,6 +37,71 @@ VAL_SEASON = 2022
 TEST_SEASONS = (2023, 2024, 2025)
 MLB_KALMAN_FIXED = dict(step_col="day_index", init_hfa=0.2, init_hfa_var=0.25,
                         init_var=1.0, hfa_q=1e-5)
+REFIT_EVERY = 7
+# The embargo drops one full refit interval of games from each refit's
+# training data. One day, as before, barely changed a 7-day refit's data
+# (docs/prereg_selection_pass2.md).
+EMBARGO_STEPS = REFIT_EVERY
+EMBARGO_MAX_PCT = 2.0      # docs/methodology.md section 1: worse than this, it does not ship
+CANDIDATE = FIG / "model_config.candidate.json"
+CONFIG_KEYS = ("kalman", "lam", "half_life_seasons", "recal_scale", "feature_cols")
+
+
+def gate_checks(m, b, dev, baselines, embargo_pct):
+    """Every condition a candidate must meet to go live, by name.
+
+    m is the linear model's evaluate() dict, b its Brier, dev its worst
+    calibration-bin deviation; baselines are the home_always and elo_lite
+    result rows; embargo_pct is 100 * (embargoed NLL - plain NLL) / plain NLL.
+    """
+    return {
+        "NLL beats both baselines": bool(m["nll"] < min(r["nll"] for r in baselines)),
+        "Brier beats both baselines": bool(b < min(r["brier"] for r in baselines)),
+        "calibration deviation < 0.10": bool(dev < 0.10),
+        f"embargo NLL rise <= {EMBARGO_MAX_PCT:g}%": bool(embargo_pct <= EMBARGO_MAX_PCT),
+    }
+
+
+def config_diff(live, cand):
+    """Lines saying how the live config would change if cand were promoted."""
+    out = []
+    lf, cf = live.get("feature_cols", []), cand.get("feature_cols", [])
+    out += [f"+ {c}" for c in cf if c not in lf]
+    out += [f"- {c}" for c in lf if c not in cf]
+    for k in ("lam", "half_life_seasons", "recal_scale"):
+        if live.get(k) != cand.get(k):
+            out.append(f"{k}: {live.get(k)} -> {cand.get(k)}")
+    lk, ck = live.get("kalman", {}), cand.get("kalman", {})
+    for k in sorted(set(lk) | set(ck)):
+        if lk.get(k) != ck.get(k):
+            out.append(f"kalman.{k}: {lk.get(k)} -> {ck.get(k)}")
+    return out
+
+
+def promote(candidate_path=CANDIDATE, data_dir=DATA):
+    """Make the saved candidate the live config. Returns (ok, message)."""
+    candidate_path, data_dir = Path(candidate_path), Path(data_dir)
+    if not candidate_path.exists():
+        return False, f"no candidate at {candidate_path}; run phase 0 first"
+    cand = json.loads(candidate_path.read_text())
+    run, gate = cand.get("run", {}), cand.get("gate", {})
+    if run.get("tier_a"):
+        return False, "candidate came from a --tier-a run (schedule-only features)"
+    if run.get("quick"):
+        return False, "candidate came from a --quick run (small Kalman grid)"
+    if not gate.get("pass"):
+        failed = [k for k, v in gate.items() if k != "pass" and not v]
+        return False, f"candidate failed the gate: {failed or 'no gate recorded'}"
+    cfg = {k: cand["config"][k] for k in CONFIG_KEYS}
+    unknown = sorted(set(cfg["feature_cols"]) - set(MLB_FEATURE_COLS))
+    if unknown:
+        return False, f"candidate names features the code does not build: {unknown}"
+    live_p = data_dir / "model_config.json"
+    live = json.loads(live_p.read_text()) if live_p.exists() else {}
+    diff = config_diff(live, cfg)
+    live_p.write_text(json.dumps(cfg, indent=2, default=float))
+    (data_dir / "kalman_params.json").write_text(json.dumps(cfg["kalman"], indent=2))
+    return True, "promoted; changes:\n  " + ("\n  ".join(diff) if diff else "(none)")
 
 
 def frame(tier_a_only=False, first_season=2015):
@@ -49,12 +123,18 @@ def calib_report(preds, label, recal=1.0):
     return b, dev, rows
 
 
-def main():
+def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--tier-a", action="store_true", help="schedule-only features")
     ap.add_argument("--quick", action="store_true", help="small Kalman grid")
     ap.add_argument("--first-season", type=int, default=2015)
-    args = ap.parse_args()
+    ap.add_argument("--promote", action="store_true",
+                    help="make the saved candidate live; runs nothing")
+    args = ap.parse_args(argv)
+    if args.promote:
+        ok, msg = promote()
+        print(msg if ok else f"NOT PROMOTED: {msg}")
+        return 0 if ok else 1
     FIG.mkdir(parents=True, exist_ok=True)
     import matplotlib.pyplot as plt
     plt.show = lambda *a, **k: None
@@ -74,7 +154,6 @@ def main():
     print("Top 8 ratings entering today:\n", kf.final_ratings_.head(8).round(3).to_string())
     kf.final_ratings_.head(15).plot.barh(figsize=(6, 5), title="MLB Kalman ratings (runs vs avg)")
     plt.gca().invert_yaxis(); plt.tight_layout(); plt.savefig(FIG / "kalman_ratings_2026.png", dpi=120); plt.close()
-    (DATA / "kalman_params.json").write_text(json.dumps({**best_kf, **MLB_KALMAN_FIXED}, indent=2))
 
     played = df[df["y"].notna()]
     results = []
@@ -105,10 +184,10 @@ def main():
     # --- linear model: tune on 2022, test 2023-2025 ---
     best, table = tune(df, cols, VAL_SEASON, lam_grid=[10.0, 100.0, 1000.0],
                        half_life_grid=[2.0, 4.0, np.inf], step_col="day_index",
-                       refit_every=7, min_train=2000)
+                       refit_every=REFIT_EVERY, min_train=2000)
     print("linear tuned on 2022:", best)
     val = walk_forward(df, cols, VAL_SEASON, lam=best["lam"], half_life_seasons=best["half_life_seasons"],
-                       step_col="day_index", refit_every=7, min_train=2000)
+                       step_col="day_index", refit_every=REFIT_EVERY, min_train=2000)
     # RECAL_SCALE: minimize binary NLL on validation
     yv = (val["y"] > 0).astype(float).values
     scales = np.linspace(0.7, 1.5, 33)
@@ -120,7 +199,7 @@ def main():
     lin_rows = []
     for s in TEST_SEASONS:
         pr = walk_forward(df, cols, s, lam=best["lam"], half_life_seasons=best["half_life_seasons"],
-                          step_col="day_index", refit_every=7, min_train=2000)
+                          step_col="day_index", refit_every=REFIT_EVERY, min_train=2000)
         assert_no_leakage(pr["y"], pr["mu"], r2_ceiling=0.60)
         lin_rows.append(pr)
     lin_p = pd.concat(lin_rows)
@@ -134,9 +213,12 @@ def main():
 
     # embargo robustness
     emb = pd.concat(walk_forward(df, cols, s, lam=best["lam"], half_life_seasons=best["half_life_seasons"],
-                                 step_col="day_index", refit_every=7, min_train=2000, embargo_steps=1)
+                                 step_col="day_index", refit_every=REFIT_EVERY, min_train=2000,
+                                 embargo_steps=EMBARGO_STEPS)
                     for s in TEST_SEASONS)
-    print("embargo=1 nll:", round(evaluate(emb)["nll"], 4), "vs", round(m["nll"], 4))
+    emb_nll = evaluate(emb)["nll"]
+    embargo_pct = 100 * (emb_nll - m["nll"]) / m["nll"]
+    print(f"embargo={EMBARGO_STEPS}d nll: {emb_nll:.4f} vs {m['nll']:.4f} ({embargo_pct:+.4f}%)")
 
     out = pd.DataFrame(results)
     out.to_csv(FIG / "phase0_results.csv", index=False)
@@ -144,11 +226,30 @@ def main():
     cfg = {"kalman": {**best_kf, **MLB_KALMAN_FIXED}, "lam": best["lam"],
            "half_life_seasons": best["half_life_seasons"], "recal_scale": recal,
            "feature_cols": cols}
-    (DATA / "model_config.json").write_text(json.dumps(cfg, indent=2, default=float))
-    gate = (m["nll"] < min(r["nll"] for r in results[:2]) and
-            b < min(r["brier"] for r in results[:2]) and dev < 0.10)
-    print("\nGATE (beats HomeAlways & EloLite on NLL+Brier, calib<0.10):", "PASS" if gate else "FAIL")
+    checks = gate_checks(m, b, dev, results[:2], embargo_pct)
+    passed = all(checks.values())
+    print("\nGATE:", "PASS" if passed else "FAIL")
+    for name, ok in checks.items():
+        print(f"  [{'ok  ' if ok else 'FAIL'}] {name}")
+    CANDIDATE.write_text(json.dumps({
+        "config": cfg,
+        "gate": {**checks, "pass": passed},
+        "run": {"tier_a": args.tier_a, "quick": args.quick,
+                "first_season": args.first_season, "embargo_pct": embargo_pct,
+                "written_at": datetime.now(timezone.utc).isoformat(timespec="seconds")},
+    }, indent=2, default=float))
+    live_p = DATA / "model_config.json"
+    live = json.loads(live_p.read_text()) if live_p.exists() else {}
+    diff = config_diff(live, json.loads(CANDIDATE.read_text())["config"])
+    print(f"\nCandidate written to {CANDIDATE}; the live config is unchanged.")
+    print("If promoted, the live config would change:")
+    print("  " + ("\n  ".join(diff) if diff else "(no change)"))
+    if passed and not (args.tier_a or args.quick):
+        print("To make it live: uv run python -m src.mlb.run_phase0 --promote")
+    else:
+        print("Not promotable: " + ("it failed the gate" if not passed else "a --tier-a or --quick run"))
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

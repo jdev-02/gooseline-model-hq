@@ -38,8 +38,11 @@ uv run pytest
 uv run python ops/backfill_mlb.py --schedule --seasons 2008-2026
 uv run python ops/backfill_mlb.py --boxscore --seasons 2026,2025,2024,2023,2022,2021
 
-# Evaluate (baselines, walk-forward 2023-2025, calibration) and freeze config
+# Evaluate (baselines, walk-forward 2023-2025, calibration); writes a
+# candidate config and prints how it differs from the live one
 uv run python -m src.mlb.run_phase0
+# Make that candidate live (refuses one that failed the gate)
+uv run python -m src.mlb.run_phase0 --promote
 
 # Log market prices, then price today's slate
 uv run python ops/kalshi_snapshot.py

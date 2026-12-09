@@ -730,6 +730,13 @@ fixed here:
    section's figures are not affected, because both models here are
    recalibrated.
 
+Items 3 and 4 were fixed afterwards. A `run_phase0` run now writes a
+candidate to `figures/mlb/phase0/model_config.candidate.json` and prints how
+it differs from the live config, and only `run_phase0 --promote` changes the
+live files. Its gate now includes the 2% embargo rule, with the embargo set
+to one 7-day refit interval as in this pass, and `--promote` refuses a
+candidate that failed the gate or came from a `--tier-a` or `--quick` run.
+
 **Result.** Per-season scaling produced no detected change in margin NLL
 for either model, and both scaled arms fail the gate. On MLB the
 validation curves for both penalties are flat, so the lasso screen keeps
