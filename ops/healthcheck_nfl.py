@@ -35,6 +35,9 @@ HEALTH = DATA / "health.json"
 RUN_MAX_AGE = 240          # minutes; three cron slots span this window
 PRICE_MAX_AGE_HOURS = 30   # a Kalshi price this old is not live, but the
                             # market may simply not be open yet -- soft only
+# Roof labels src/nfl/features.py (indoor_flags) knows. Any other label would
+# be read as outdoors without a word.
+KNOWN_ROOFS = {"outdoors", "dome", "closed", "open"}
 
 
 class Report:
@@ -81,6 +84,19 @@ def stage_data(rep, today):
         return
     games = pd.read_csv(gp, low_memory=False)
     games["gameday"] = pd.to_datetime(games["gameday"])
+
+    # The margin model's `indoor` input comes from these labels. A blank roof
+    # is fine on an unplayed game (nflverse leaves a retractable roof blank
+    # until it is played, and indoor_flags fills it from the stadium's record),
+    # but on a completed game it would mean that inference reaches a training
+    # row, which it was built never to do.
+    unknown = sorted(set(games["roof"].dropna().unique()) - KNOWN_ROOFS)
+    rep.add("roof labels known", not unknown,
+            "all known" if not unknown else f"new label(s) {unknown}: indoor_flags reads them as outdoors")
+    blank = games[games["result"].notna() & games["roof"].isna()]
+    rep.add("every completed game has a roof", blank.empty,
+            "none blank" if blank.empty else
+            f"{len(blank)} completed game(s) with no roof, e.g. {blank['game_id'].iloc[0]}")
 
     horizon = games[games["result"].isna() & (games["gameday"] >= today)
                     & (games["gameday"] <= today + timedelta(days=8))]
