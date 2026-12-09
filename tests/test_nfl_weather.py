@@ -3,8 +3,8 @@ model never sees it. Cases follow upstream's test_pace_weather.py."""
 import numpy as np
 import pandas as pd
 
-from src.nfl.features import (NEUTRAL_TEMP, NEUTRAL_WIND, build_features,
-                              weather_columns)
+from src.nfl.features import (NEUTRAL_TEMP, NEUTRAL_WIND, ROOF_MIN_GAMES,
+                              build_features, indoor_flags, weather_columns)
 
 
 def frame(n=4, roof="outdoors", temp=60.0, wind=8.0, month=9):
@@ -83,6 +83,62 @@ def test_build_features_does_not_add_weather_to_the_margin_frame():
     assert not {"game_temp", "game_wind"} & set(out.columns)
     assert list(out["indoor"]) == [0, 1]
 
+
+
+# ---- indoor flag for a blank (retractable, not yet played) roof ----
+
+def roof_history(stadium, covered, n=ROOF_MIN_GAMES):
+    """n completed games at one stadium, `covered` of them under a roof."""
+    return pd.DataFrame({
+        "stadium_id": [stadium] * n,
+        "gameday": [pd.Timestamp("2024-09-01") + pd.Timedelta(days=7 * i) for i in range(n)],
+        "roof": ["closed"] * covered + ["open"] * (n - covered),
+        "result": [3.0] * n,
+    })
+
+
+def unplayed(stadium, day="2025-12-01"):
+    return pd.DataFrame({"stadium_id": [stadium], "gameday": [pd.Timestamp(day)],
+                         "roof": [np.nan], "result": [np.nan]})
+
+
+def test_blank_roof_takes_the_stadiums_record():
+    n = ROOF_MIN_GAMES
+    df = pd.concat([roof_history("SHUT", n - 1), roof_history("OPEN", 1),
+                    unplayed("SHUT"), unplayed("OPEN")], ignore_index=True)
+    flags = indoor_flags(df)
+    assert flags.iloc[-2] == 1 and flags.iloc[-1] == 0
+
+
+def test_blank_roof_with_thin_history_stays_outdoors():
+    df = pd.concat([roof_history("NEW", ROOF_MIN_GAMES - 1, n=ROOF_MIN_GAMES - 1),
+                    unplayed("NEW")], ignore_index=True)
+    assert indoor_flags(df).iloc[-1] == 0
+
+
+def test_blank_roof_uses_only_earlier_games():
+    # The history sits after the unplayed game, so none of it may count.
+    df = pd.concat([unplayed("SHUT", day="2024-08-01"),
+                    roof_history("SHUT", ROOF_MIN_GAMES)], ignore_index=True)
+    assert indoor_flags(df).iloc[0] == 0
+
+
+def test_known_roofs_are_untouched_by_the_inference():
+    df = pd.concat([roof_history("SHUT", ROOF_MIN_GAMES), unplayed("SHUT")],
+                   ignore_index=True)
+    df.loc[0, "roof"] = "dome"
+    df.loc[1, "roof"] = "outdoors"
+    df.loc[2, "roof"] = "open"
+    flags = indoor_flags(df)
+    expected = df["roof"].isin(["dome", "closed"]).astype(int)
+    assert (flags.iloc[:-1] == expected.iloc[:-1]).all()
+    assert flags.iloc[-1] == 1
+
+
+def test_frame_without_stadium_id_keeps_blank_roofs_outdoors():
+    df = pd.DataFrame({"gameday": [pd.Timestamp("2025-01-01")], "roof": [np.nan],
+                       "result": [np.nan]})
+    assert indoor_flags(df).iloc[0] == 0
 
 # ---- Open-Meteo game-window weather (src/nfl/weather.py); no network ----
 import pytest  # noqa: E402

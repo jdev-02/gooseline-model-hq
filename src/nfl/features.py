@@ -14,6 +14,12 @@ FEATURE_COLS = ["pdiff_ewma_diff", "off_pass_diff", "off_rush_diff",
 # mild rather than the outdoor average.
 NEUTRAL_TEMP, NEUTRAL_WIND = 70.0, 0.0
 
+# A blank roof (a retractable roof before kickoff) takes the stadium's record:
+# covered if it was covered in at least this share of its earlier completed
+# games, once it has this many. Same rule as the MLB totals model.
+ROOF_MIN_GAMES = 10
+ROOF_ASSUME_RATE = 0.5
+
 
 def load_games(path, first_season=2010, reg_only=True, keep_unplayed=False):
     df = pd.read_csv(path, low_memory=False)
@@ -95,6 +101,43 @@ def weather_columns(df, override=None):
             if "wind" in w:
                 wind = wind.where(~m, float(w["wind"]))
     return temp.astype(float).values, wind.astype(float).values
+
+
+def indoor_flags(df):
+    """1 for a covered game (dome or closed roof), 0 otherwise, one per row.
+
+    nflverse leaves `roof` blank for a retractable-roof game until it has been
+    played, because nobody knows yet whether the roof will be shut. Reading
+    that blank as open-air is the wrong guess at exactly those stadiums: in
+    completed regular-season games since 2010, Dallas and Arizona were covered
+    over 90% of the time, Houston too, Indianapolis 78% and Atlanta 75%. The
+    model learned what those covered games look like, then was shown the same
+    stadiums' upcoming games as if they were outdoors.
+
+    So a blank roof takes the stadium's own record: covered when at least
+    ROOF_ASSUME_RATE of its earlier completed games were, once it has
+    ROOF_MIN_GAMES of them. Only games before the row's date count, so the
+    guess never uses a result that had not happened yet. Thinner history, or a
+    frame with no stadium_id, keeps the old answer of 0.
+
+    Every completed game since 2010 carries a roof value, so this changes no
+    training row; only unplayed games move. ops/healthcheck_nfl.py fails the
+    run if that stops being true or a roof label appears that this code does
+    not know.
+    """
+    covered = df["roof"].isin(["dome", "closed"])
+    flag = covered.astype(int)
+    blank = df["roof"].isna()
+    if not blank.any() or "stadium_id" not in df.columns:
+        return flag
+    gd = pd.to_datetime(df["gameday"])
+    done = df["roof"].notna() & df["result"].notna()
+    hist = pd.DataFrame({"sid": df["stadium_id"], "gd": gd, "cov": covered})[done]
+    for i in df.index[blank]:
+        h = hist[(hist["sid"] == df.at[i, "stadium_id"]) & (hist["gd"] < gd[i])]
+        if len(h) >= ROOF_MIN_GAMES and h["cov"].mean() >= ROOF_ASSUME_RATE:
+            flag.at[i] = 1
+    return flag
 
 
 def build_features(df, stats_lookup=None, form_half_life_games=8, rest_clip=(3, 21),
@@ -187,7 +230,7 @@ def build_features(df, stats_lookup=None, form_half_life_games=8, rest_clip=(3, 
 
     df["pdiff_ewma_diff"] = home_form - away_form
     df["qb_fam_diff"] = home_qbfam - away_qbfam
-    df["indoor"] = df["roof"].isin(["dome", "closed"]).astype(int)
+    df["indoor"] = indoor_flags(df)
     if stats_lookup is not None:
         df["off_pass_diff"] = epa_sides["off_epa_pass"][0] - epa_sides["off_epa_pass"][1]
         df["off_rush_diff"] = epa_sides["off_epa_rush"][0] - epa_sides["off_epa_rush"][1]
