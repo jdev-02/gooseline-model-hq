@@ -33,18 +33,27 @@ Embargo check: NLL 2.9075 with `embargo_steps=1` vs 2.9076 without. No
 within-series leakage signal. `assert_no_leakage(r2_ceiling=0.60)` passed on
 every fold (R² = 0.035).
 
-Frozen config (`data/mlb/model_config.json`, 2026-08-27, train from 2008):
+Frozen config (`data/mlb/model_config.json`, 2026-08-27, selected on the run
+that trains from 2008):
 Kalman `obs_var=19, step_q=0.001, season_inflate=0.1, season_revert=0.75`
 (HFA learned at 0.04 runs); ridge `lam=10`, season half-life 4.0;
 `RECAL_SCALE=0.90`.
+
+The live rundown does not train from 2008. `build_frame` in
+`src/mlb/rundown.py` calls `load_games` without a first season, so the
+moneyline model trains from 2015, the `load_games` default. Only the totals
+model trains from 2008, the `first_season` in `data/mlb/totals_config.json`.
+`tests/test_mlb_config.py` pins both seasons and the values above, so a change
+to either fails the suite until this section says the same.
 
 Reading: the gate passes, narrowly. The pitcher block is worth about 0.0011
 Brier over the schedule-only model; extending training history from 2015 back
 to 2008 (with boxscores throughout) adds another 0.0002 and tightens
 calibration from 0.071 to 0.064. On a 4.4-run sigma that is a real but small
 edge, and it is the reason most cards on the site are passes. StatsAPI
-boxscores are reliable back to 2008; 2008 is now the floor of the training
-set.
+boxscores are reliable back to 2008, so 2008 is the floor for selection runs
+and for the totals model. Whether the live moneyline model should move from
+2015 to 2008 is still open (item 1 under "Found while doing this" below).
 
 ## NFL
 
@@ -729,6 +738,10 @@ fixed here:
    figures in the NFL sections of this file are not calibrated alike. This
    section's figures are not affected, because both models here are
    recalibrated.
+
+Items 1 and 2 are not fixed, only pinned: `tests/test_mlb_config.py` fails
+if the live moneyline season, the totals season or the live feature list
+stops matching what this file and `docs/mlb_data.md` state.
 
 Items 3 and 4 were fixed afterwards. A `run_phase0` run now writes a
 candidate to `figures/mlb/phase0/model_config.candidate.json` and prints how

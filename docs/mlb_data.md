@@ -54,7 +54,10 @@ uv run python -c "from src.mlb.compile import *; ..."   # see run_phase0 / READM
   from the prior three completed seasons, shrunk with K=150 games.
 - `data/mlb/model_config.json` — Kalman params, `lam`, `recal_scale`, feature
   list. Changed only by `run_phase0 --promote`; a plain run writes a
-  candidate beside its figures instead.
+  candidate beside its figures instead. It has no `first_season` key: the
+  live rundown trains the moneyline model from season 2015, the `load_games`
+  default, and the totals model from the `first_season` in
+  `data/mlb/totals_config.json`, season 2008.
 - `data/mlb/narrative/YYYY-MM-DD.yaml` + `log.csv` — human tilts and every
   rundown row (model-only and model+narrative), with `result` filled in after
   the game. Since 2026-09-15 each row also carries `tier` (`bet` / `small` /
