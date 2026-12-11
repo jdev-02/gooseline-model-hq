@@ -53,7 +53,8 @@ uv run python -c "from src.mlb.compile import *; ..."   # see run_phase0 / READM
 - `data/mlb/park_factors.csv` — `(venue_id, season)` expanding-window factor
   from the prior three completed seasons, shrunk with K=150 games.
 - `data/mlb/model_config.json` — Kalman params, `lam`, `recal_scale`, feature
-  list from the last `run_phase0`.
+  list. Changed only by `run_phase0 --promote`; a plain run writes a
+  candidate beside its figures instead.
 - `data/mlb/narrative/YYYY-MM-DD.yaml` + `log.csv` — human tilts and every
   rundown row (model-only and model+narrative), with `result` filled in after
   the game. Since 2026-09-15 each row also carries `tier` (`bet` / `small` /
