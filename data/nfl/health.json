@@ -1,12 +1,38 @@
 {
-  "run_ts": "2026-12-10T08:20:15+00:00",
-  "run_date": "2026-12-10",
+  "run_ts": "2026-12-11T07:45:00+00:00",
+  "run_date": "2026-12-11",
   "ok": true,
   "hard_failures": [],
-  "warnings": [
-    "kalshi-snapshot alive (NFL series)"
-  ],
+  "warnings": [],
   "checks": [
+    {
+      "name": "site rebuilt this run",
+      "ok": true,
+      "hard": true,
+      "detail": "0 min old, 521 KB",
+      "stage": "site"
+    },
+    {
+      "name": "no already-started game shown as upcoming on the site",
+      "ok": true,
+      "hard": true,
+      "detail": "clean",
+      "stage": "site"
+    },
+    {
+      "name": "near-term upcoming games appear on the site",
+      "ok": true,
+      "hard": false,
+      "detail": "clean",
+      "stage": "site"
+    },
+    {
+      "name": "site has a freshness strip",
+      "ok": true,
+      "hard": false,
+      "detail": "health strip rendered",
+      "stage": "site"
+    },
     {
       "name": "games.csv refreshed",
       "ok": true,
@@ -46,64 +72,36 @@
       "name": "rows priced this run",
       "ok": true,
       "hard": true,
-      "detail": "16 games priced in the last 240 min",
+      "detail": "17 games priced in the last 240 min",
       "stage": "data"
     },
     {
       "name": "moneyline probabilities finite",
       "ok": true,
       "hard": true,
-      "detail": "16/16",
+      "detail": "17/17",
       "stage": "data"
     },
     {
       "name": "Kalshi prices present",
       "ok": true,
       "hard": false,
-      "detail": "16/16 games have a price",
+      "detail": "17/17 games have a price",
       "stage": "data"
     },
     {
       "name": "Kalshi prices fresh",
       "ok": true,
       "hard": false,
-      "detail": "16/16 priced games under 30h",
+      "detail": "17/17 priced games under 30h",
       "stage": "data"
     },
     {
       "name": "kalshi-snapshot alive (NFL series)",
-      "ok": false,
+      "ok": true,
       "hard": false,
-      "detail": "last snapshot 197 min ago",
+      "detail": "last snapshot 40 min ago",
       "stage": "data"
-    },
-    {
-      "name": "site rebuilt this run",
-      "ok": true,
-      "hard": true,
-      "detail": "0 min old, 521 KB",
-      "stage": "site"
-    },
-    {
-      "name": "no already-started game shown as upcoming on the site",
-      "ok": true,
-      "hard": true,
-      "detail": "clean",
-      "stage": "site"
-    },
-    {
-      "name": "near-term upcoming games appear on the site",
-      "ok": true,
-      "hard": false,
-      "detail": "clean",
-      "stage": "site"
-    },
-    {
-      "name": "site has a freshness strip",
-      "ok": true,
-      "hard": false,
-      "detail": "health strip rendered",
-      "stage": "site"
     }
   ]
 }
