@@ -58,6 +58,74 @@ however well it ranks games.
   Both streams are logged (`data/mlb/narrative/log.csv`) and scored
   separately.
 
+## Qualifying bar
+
+Decided 2026-12-13. A market has proven it makes money only when it clears
+this bar. The bar is fixed here before any 2027 data comes in and is not
+loosened after the fact. The arithmetic is `src/core/qualify.py`; the report
+is `uv run python -m ops.qualify_mlb`.
+
+The bar is judged per market: one sport and one bet kind, for example MLB
+totals. A market qualifies only when all five hold:
+
+1. **Forward bets only.** A bet counts only if the system flagged it and it
+   was logged with its price and timestamp before the game. Its result is
+   computed at that price, after Kalshi fees, on a flat stake. Paper bets
+   count. Backtests, in-game bets and human leans don't count.
+2. **Frozen rules.** The window opens on a set date with the model config and
+   thresholds frozen. Any change to features, thresholds or staking restarts
+   the count for that market.
+3. **Size.** At least 400 settled bets, spread over at least 3 calendar months.
+4. **Profit.** ROI after fees must be at least 1.4 / sqrt(N): about +7% at 400
+   bets, +5% at 800, +3.5% at 1,600. That is the 90% one-sided lower bound at
+   a per-bet return SD of about 1.1. The most recent half of the bets must
+   also be positive.
+5. **Beats the close.** Mean closing-line value must be positive, and the
+   lower end of its 95% interval must be above 0.
+
+After a market qualifies, re-check it monthly, and stop if ROI over the
+rolling last 200 bets goes negative.
+
+**Definitions.**
+
+- **Flagged:** model edge strictly above the 4% bar, the same rule the site
+  uses. Every flag counts, whatever tier the market is on that day; the tier
+  is computed from this same record, so counting only BET and SMALL BET rows
+  would be circular.
+- **Forward (MLB):** the latest logged run strictly before scheduled first
+  pitch (`games.csv` `game_datetime_utc`). A run logged at or after first
+  pitch never counts. A game with no earlier run contributes nothing.
+  Doubleheaders are separate games (`src/mlb/forward.py`).
+- **Closing-line value:** in cents, on the side bought. The cost of that side
+  at the last 1-minute Kalshi candle at or before first pitch, minus the
+  price paid. A YES side's cost is the YES ask; a NO side's cost is 1 minus
+  the YES bid. Positive means the bet beat the close. Candles come from
+  Kalshi's public API after the game and are cached in
+  `data/kalshi_close_cache.csv`.
+- **Recent half:** bets dated on or after the middle distinct date. This is
+  the same cut as the tier rule in `src/mlb/labels.py`.
+- **Frozen:** `data/mlb/config_freeze.json` holds the sha256 of each live MLB
+  config and the edge bar. Every rundown log row carries the `config_hash` it
+  ran with. A bet counts only when its row's hash equals the manifest's and
+  its date is on or after `window_start`. Rewriting the manifest
+  (`uv run python -m src.mlb.freeze --write`) restarts the count.
+- **Window:** `window_start` is null until Jon sets it, at Opening Day 2027.
+  The 2026 forward month (8/29 to 9/27) is a pilot. It was not made under a
+  frozen config and does not count (`ops.qualify_mlb --pilot`).
+- **Totals:** judged pooled, overs and unders together. The report also
+  shows each side for information.
+
+**Why backtests don't count.** A historic replay is more optimistic than
+the live system in ways a forward log is not:
+
+- Historic probable pitchers match the actual starters in about 99.9% of
+  games, so a replay never sees a late scratch.
+- Training uses the observed game-time weather; a live run uses a forecast.
+- Doubleheader game 2 is built after game 1's result is known; the live
+  morning run builds it before.
+- The moneyline market backtest (`ops/backtest_mlb_market.py`) keeps the
+  last logged run per game without checking it came before first pitch.
+
 ## Anti-patterns this repo will not repeat
 
 - Synthetic data for training (the deleted `add_consensus()` in the old

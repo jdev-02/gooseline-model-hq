@@ -25,6 +25,7 @@ from src.core.models import LinearGaussianModel, prob_margin_over
 from src.core.walkforward import season_decay_weights
 from src.mlb.compile import DATA, load_games, load_team_game_stats, load_pitcher_game_stats
 from src.mlb.features import build_features, MLB_FEATURE_COLS
+from src.mlb.freeze import config_hash
 from src.mlb.ingest import fetch_live_schedule
 from src.mlb.narrative import load_narrative, apply_narrative
 from src.mlb.park import build_park_factors, park_lookup
@@ -464,8 +465,12 @@ def rundown(days=1, db_path="data/kalshi_prices.db", edge_threshold=0.04, narrat
           "the model cannot see them.")
     if log_path:
         Path(log_path).parent.mkdir(parents=True, exist_ok=True)
+        # config_hash: which frozen config produced this row, so the
+        # qualifying bar counts only bets from the frozen rules
+        # (src/mlb/freeze.py, docs/methodology.md).
         new = table.assign(run_ts=pd.Timestamp.utcnow().isoformat(timespec="seconds"),
-                           result=np.nan)
+                           result=np.nan,
+                           config_hash=config_hash(edge_bar=edge_threshold))
         if Path(log_path).exists():
             # schema-tolerant append: new columns become NaN on old rows
             new = pd.concat([pd.read_csv(log_path), new], ignore_index=True)
