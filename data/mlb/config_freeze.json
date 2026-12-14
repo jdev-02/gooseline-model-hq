@@ -1,0 +1,12 @@
+{
+  "frozen_on": "2026-12-13",
+  "window_start": null,
+  "edge_bar": 0.04,
+  "files": {
+    "model_config.json": "7256c662db76a97fca3be26a3566ebcb82fe554bee19f063a4cd1a4bcff7612b",
+    "kalman_params.json": "8a3c6b884ce27858f06c497954b7ba87f2ef426d5c91035b9ef4712a58ae7c84",
+    "totals_config.json": "9e4b17aa715dff627aa71ac4001c68031228f26ba7d0228bdfbda9711fce43bf"
+  },
+  "config_hash": "607ba61f48f3bc53",
+  "note": "Bets count toward the qualifying bar only when their logged config_hash equals config_hash here and their date is on or after window_start. Rewriting this file restarts the count."
+}

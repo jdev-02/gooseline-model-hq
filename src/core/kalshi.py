@@ -399,6 +399,117 @@ def match_mlb_event(prices, date, away, home, game_number=1):
     return None
 
 
+# ---------------------------------------------------------------------------
+# Closing quotes (the qualifying bar's closing-line value)
+# ---------------------------------------------------------------------------
+# Snapshots land about every two hours, too coarse for a closing price. Kalshi
+# serves 1-minute candles for any market after the fact: recent markets under
+# /series/{s}/markets/{t}/candlesticks, and markets settled before Kalshi's
+# historical cutoff under /historical/markets/{t}/candlesticks. Public, no
+# credentials. Both checked 2026-12-13 on a 2026 MLB and a 2026 NFL market.
+from pathlib import Path as _Path
+
+CLOSE_CACHE = _Path(__file__).resolve().parents[2] / "data" / "kalshi_close_cache.csv"
+CLOSE_COLS = ["ticker", "start_utc", "yes_bid", "yes_ask", "candle_utc",
+              "mins_before", "source", "fetched_utc"]
+
+
+def _candle_field(candle, side):
+    """yes_bid / yes_ask close from either candle format: the live endpoint
+    uses 'close_dollars', the historical one 'close'. None if absent."""
+    q = candle.get(side) or {}
+    for k in ("close_dollars", "close"):
+        v = q.get(k)
+        if v is not None:
+            try:
+                return float(v)
+            except (TypeError, ValueError):
+                return None
+    return None
+
+
+def parse_close(candles, start_ts):
+    """Last 1-minute candle ending at or before start_ts that carries a
+    two-sided quote. -> dict(yes_bid, yes_ask, candle_ts, mins_before) or None."""
+    best = None
+    for c in candles or []:
+        end = c.get("end_period_ts")
+        if end is None or int(end) > int(start_ts):
+            continue
+        bid, ask = _candle_field(c, "yes_bid"), _candle_field(c, "yes_ask")
+        if bid is None or ask is None:
+            continue
+        if best is None or int(end) > best["candle_ts"]:
+            best = {"yes_bid": bid, "yes_ask": ask, "candle_ts": int(end),
+                    "mins_before": (int(start_ts) - int(end)) / 60.0}
+    return best
+
+
+def closing_quote(series, ticker, start_utc, session=None, window_min=60, retries=3):
+    """The market's last two-sided quote at or before start_utc (a tz-aware
+    datetime). -> dict(yes_bid, yes_ask, candle_utc, mins_before, source) or
+    None when Kalshi has no candles for it."""
+    session = session or requests.Session()
+    end_ts = int(start_utc.timestamp())
+    params = {"start_ts": end_ts - window_min * 60, "end_ts": end_ts, "period_interval": 1}
+    paths = [("live", f"/series/{series}/markets/{ticker}/candlesticks"),
+             ("historical", f"/historical/markets/{ticker}/candlesticks")]
+    for source, path in paths:
+        for attempt in range(retries):
+            try:
+                r = session.get(BASE + path, params=params, timeout=30)
+            except requests.RequestException:
+                time.sleep(1 + attempt)
+                continue
+            if r.status_code == 429:
+                time.sleep(2 ** (attempt + 1))
+                continue
+            if r.status_code == 404:
+                break
+            if r.status_code != 200:
+                time.sleep(1 + attempt)
+                continue
+            q = parse_close(r.json().get("candlesticks", []), end_ts)
+            if q is None:
+                break
+            return {"yes_bid": q["yes_bid"], "yes_ask": q["yes_ask"],
+                    "candle_utc": datetime.fromtimestamp(q["candle_ts"], timezone.utc)
+                    .isoformat(timespec="seconds"),
+                    "mins_before": q["mins_before"], "source": source}
+    return None
+
+
+def closing_quotes(requests_, cache_path=CLOSE_CACHE, fetch=True, sleep=0.25, session=None):
+    """requests_: iterable of (series, ticker, start_utc). Returns a DataFrame
+    with CLOSE_COLS for every request that has a quote, reading the cache
+    first and appending new fetches to it. A ticker Kalshi has no candles
+    for is cached with blank quotes so it is not fetched again."""
+    import pandas as pd
+    cache_path = _Path(cache_path)
+    cache = (pd.read_csv(cache_path, dtype={"ticker": str, "start_utc": str})
+             if cache_path.exists() else pd.DataFrame(columns=CLOSE_COLS))
+    have = set(zip(cache["ticker"], cache["start_utc"]))
+    new = []
+    if fetch:
+        session = session or requests.Session()
+        for series, ticker, start in requests_:
+            key = (ticker, start.isoformat(timespec="seconds"))
+            if key in have:
+                continue
+            have.add(key)
+            q = closing_quote(series, ticker, start, session=session)
+            new.append({"ticker": ticker, "start_utc": key[1],
+                        **(q or {"yes_bid": None, "yes_ask": None, "candle_utc": None,
+                                 "mins_before": None, "source": "none"}),
+                        "fetched_utc": datetime.now(timezone.utc).isoformat(timespec="seconds")})
+            time.sleep(sleep)
+    if new:
+        cache = pd.concat([cache, pd.DataFrame(new, columns=CLOSE_COLS)], ignore_index=True)
+        cache_path.parent.mkdir(parents=True, exist_ok=True)
+        cache.to_csv(cache_path, index=False)
+    return cache
+
+
 def main():
     ap = argparse.ArgumentParser(description="Kalshi NFL/MLB market price logger")
     ap.add_argument("--db", default="kalshi_prices.db")

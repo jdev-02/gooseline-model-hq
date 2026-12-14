@@ -1,0 +1,56 @@
+PILOT 2026, does not count toward the bar.
+Every forward bet is included; none was made under the frozen config.
+
+MLB qualifying-bar report
+manifest config_hash 607ba61f48f3bc53, window_start None
+bets in this report 327; counting toward the bar 0
+
+Forward-bet filter (src/mlb/forward.py):
+  log rows 1329, of which logged at or after first pitch 13
+  games with no run before first pitch 1 of 400
+  paper trades that came from a run logged after first pitch: 7
+  flags dropped by the strict > 4% bar (kept by paper_trade's >=): 7
+  tickers found 327/327; closing quotes 327/327, quote age at first pitch median 0 min, max 3 min
+
+MLB moneyline
+  bets 115 of 400 needed, 2026-08-29 to 2026-09-27 (3-month span: no)
+  ROI after fees -0.4% against a threshold of +13.1%; recent half +23.1% on 65
+  CLV mean -0.06c, 95% lower end -0.28c, coverage 115/115
+  info: ROI 90% lower bound -14.5%; rolling last 200 ROI n/a
+  FAIL (size_bets, size_months, roi_bar, clv_bar)
+
+MLB spread
+  bets 70 of 400 needed, 2026-09-15 to 2026-09-27 (3-month span: no)
+  ROI after fees +9.3% against a threshold of +16.7%; recent half +23.8% on 39
+  CLV mean +0.11c, 95% lower end -0.15c, coverage 70/70
+  info: ROI 90% lower bound -15.0%; rolling last 200 ROI n/a
+  FAIL (size_bets, size_months, roi_bar, clv_bar)
+
+MLB favno
+  bets 8 of 400 needed, 2026-09-16 to 2026-09-27 (3-month span: no)
+  ROI after fees -24.3% against a threshold of +49.5%; recent half -100.0% on 4
+  CLV mean +0.12c, 95% lower end -0.32c, coverage 8/8
+  info: ROI 90% lower bound -71.8%; rolling last 200 ROI n/a
+  FAIL (size_bets, size_months, roi_bar, recent_half, clv_bar)
+
+MLB total
+  bets 134 of 400 needed, 2026-08-29 to 2026-09-27 (3-month span: no)
+  ROI after fees +8.2% against a threshold of +12.1%; recent half +9.8% on 65
+  CLV mean +0.36c, 95% lower end +0.09c, coverage 134/134
+  info: ROI 90% lower bound -5.0%; rolling last 200 ROI n/a
+  FAIL (size_bets, size_months, roi_bar)
+
+info only: MLB totals, overs
+  bets 76 of 400 needed, 2026-08-30 to 2026-09-27 (3-month span: no)
+  ROI after fees +32.3% against a threshold of +16.1%; recent half +33.6% on 44
+  CLV mean -0.10c, 95% lower end -0.45c, coverage 76/76
+  info: ROI 90% lower bound +14.5%; rolling last 200 ROI n/a
+  FAIL (size_bets, size_months, clv_bar)
+
+info only: MLB totals, unders
+  bets 58 of 400 needed, 2026-08-29 to 2026-09-27 (3-month span: no)
+  ROI after fees -23.4% against a threshold of +18.4%; recent half -44.3% on 18
+  CLV mean +0.97c, 95% lower end +0.60c, coverage 58/58
+  info: ROI 90% lower bound -42.0%; rolling last 200 ROI n/a
+  FAIL (size_bets, size_months, roi_bar, recent_half)
+

@@ -22,6 +22,7 @@ from pathlib import Path
 
 import pandas as pd
 
+from src.core.qualify import recent_half
 from src.mlb.compile import DATA
 
 MIN_BETS = 100
@@ -53,9 +54,9 @@ def market_record(kind):
     g = t[t["kind"] == kind]
     if not len(g) or not g["stake"].sum():
         return None
-    dates = sorted(g["date"].unique())
-    cut = dates[len(dates) // 2]
-    rec = g[g["date"] >= cut]
+    # Shared with the qualifying bar (src/core/qualify.py) so the two
+    # "recent half" cuts can never drift apart.
+    rec = g[recent_half(g["date"])]
     return {"n": int(len(g)), "w": int(g["won"].sum()),
             "roi": 100 * g["pnl"].sum() / g["stake"].sum(),
             "recent_n": int(len(rec)),
