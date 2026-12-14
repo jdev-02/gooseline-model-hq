@@ -2,8 +2,8 @@
 
 Shared by ops/paper_trade.py (the graded record behind the MLB tiers) and
 src/mlb/forward.py (the qualifying bar's forward-bet set), so both read a
-flag the same way. Moved here verbatim from paper_trade.py on 2026-12-13;
-paper_trades.csv regenerates byte-identical.
+flag the same way. Moved here verbatim from paper_trade.py on 2026-12-13.
+On 2026-12-14 strict=True became the site's flag rule (see extract_flags).
 
 `r` is a row from DataFrame.itertuples() with dots in column names replaced
 by underscores ("p_over_8.5" -> "p_over_8_5"), exactly as paper_trade.py
@@ -17,8 +17,24 @@ import pandas as pd
 from src.core.kalshi import kalshi_fee
 
 
+# Moneyline verdicts the MLB site shows as a flag. rundown.verdict_for sets
+# "HIGH VALUE" from the UNROUNDED edge (> 0.04, price no older than 15 min),
+# while the log keeps the edge rounded to 3 decimals, so a 0.0403 edge logs as
+# 0.040 and is still a site flag. "CANDIDATE" is the same call under the label
+# the earliest MLB rows used.
+SITE_ML_FLAGS = ("HIGH VALUE", "CANDIDATE")
+
+
 def _over(edge, min_edge, strict):
     return edge > min_edge if strict else edge >= min_edge
+
+
+def _ml_flag(edge, verdict, min_edge, strict):
+    if pd.isna(edge) or "STALE" in verdict:
+        return False
+    if not strict:
+        return edge >= min_edge
+    return verdict.startswith(SITE_ML_FLAGS) and edge >= min_edge
 
 
 def extract_flags(r, pk, result, total, min_edge, edge_col="edge", verd_col="verdict",
@@ -26,14 +42,21 @@ def extract_flags(r, pk, result, total, min_edge, edge_col="edge", verd_col="ver
     """-> list of bet dicts (date, game_pk, market, pick, ask, p_model, edge,
     won, price_age_min) for one logged run of one played game.
 
-    strict=False keeps paper_trade.py's historical `edge >= min_edge`; the
-    site and the qualifying bar use strict=True (`edge > min_edge`)."""
+    strict=True is the site's flag rule, used by the MLB paper record and the
+    qualifying bar:
+      ML      the verdict is a site flag (SITE_ML_FLAGS) and the logged edge
+              is >= min_edge (a floor; the verdict carries the real > 0.04)
+      SPREAD, FAVNO, TOTAL
+              a call that isn't "no edge" and the logged (rounded) edge
+              > min_edge, as labels.spread_flag / totals_flag read it
+    strict=False is the old `edge >= min_edge` on every market. The NFL paper
+    record still uses it."""
     rows = []
 
     # ---- moneyline ----
     edge = getattr(r, edge_col, np.nan)
     verdict = str(getattr(r, verd_col, ""))
-    if pd.notna(edge) and _over(edge, min_edge, strict) and "STALE" not in verdict:
+    if _ml_flag(edge, verdict, min_edge, strict):
         side = (verdict.split("&mdash;")[-1].strip()
                 .replace("small edge on ", "")
                 .replace("CANDIDATE ", "").strip())

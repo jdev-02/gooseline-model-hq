@@ -5,7 +5,7 @@
   uv run python -m ops.qualify_mlb --pilot --no-fetch   # closing quotes from the cache only
 
 Forward bets come from src/mlb/forward.py (latest run strictly before first
-pitch, strict 4% edge bar). Closing quotes come from Kalshi's public 1-minute
+pitch, read with the site's flag rule). Closing quotes come from Kalshi's public 1-minute
 candles (src/core/kalshi.closing_quotes), cached in data/kalshi_close_cache.csv.
 The bar itself is src/core/qualify.evaluate; the rule is written out in
 docs/methodology.md, "Qualifying bar".
@@ -78,16 +78,13 @@ def main(argv=None):
     manifest = load_manifest() if MANIFEST.exists() else {}
     bets, stats = forward.build_bets(log, games, manifest)
 
-    # The paper record as ops/paper_trade.py builds it, for the post-start count.
-    lg = forward._prep(log)
-    lg["game_pk"] = lg["game_pk"].astype(int)
-    last = lg.sort_values("run_ts").drop_duplicates(["game_pk", "date"], keep="last")
-    start = forward._utc(games.set_index("game_pk")["game_datetime_utc"])
-    last = last.assign(start_utc=last["game_pk"].map(start))
-    played = set(games.loc[games["played"].astype(bool), "game_pk"])
+    # Since 2026-12-14 ops/paper_trade.py reads the same pregame runs with the
+    # same flag rule, so the paper record and the forward set should agree.
     paper = pd.read_csv(DATA / "paper_trades.csv")
-    post_pks = set(last.loc[last["run_utc"] >= last["start_utc"], "game_pk"])
-    post_start_trades = int(paper["game_pk"].isin(post_pks & played).sum())
+    pkeys = set(zip(paper["game_pk"].astype(int), paper["pick"].astype(str)))
+    fkeys = (set(zip(bets["game_pk"].astype(int), bets["pick"].astype(str)))
+             if len(bets) else set())
+    agree = len(pkeys & fkeys)
 
     counted = bets[bets["counts"]] if len(bets) else bets
     use = bets if a.pilot else counted
@@ -116,8 +113,9 @@ def main(argv=None):
         f"{stats['post_start_rows']}",
         f"  games with no run before first pitch {stats['games_no_pregame_run']} "
         f"of {stats['games_logged']}",
-        f"  paper trades that came from a run logged after first pitch: {post_start_trades}",
-        f"  flags dropped by the strict > 4% bar (kept by paper_trade's >=): "
+        f"  paper record and forward bets agree on {agree} bets "
+        f"(paper {len(pkeys)}, forward {len(fkeys)})",
+        f"  flags dropped by the site's flag rule (kept by the old >= 0.04 rule): "
         f"{stats['flags_dropped_strict_bar']}",
     ]
     if len(use):

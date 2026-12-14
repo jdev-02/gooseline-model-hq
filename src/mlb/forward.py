@@ -1,16 +1,18 @@
 """The qualifying bar's forward-bet set for MLB.
 
 A forward bet is one the system flagged and logged, with its price, before
-the game started. ops/paper_trade.py keeps the last logged run per game
-whenever it ran, so a run logged after first pitch can enter the paper record
-(7 of the 335 trades in 2026). Here the latest run strictly BEFORE the
-scheduled first pitch (games.csv game_datetime_utc) is the one that counts,
-and a game with no such run contributes nothing.
+the game started. The latest run strictly BEFORE the scheduled first pitch
+(games.csv game_datetime_utc) is the one that counts, and a game with no such
+run contributes nothing. Since 2026-12-14 ops/paper_trade.py picks MLB runs
+with pregame_runs too; before that it kept the last run whenever it ran, so 7
+of the 335 trades in 2026 came from runs logged after first pitch.
 
 Flags are read with the same function paper_trade.py uses
-(src/core/flags.extract_flags), with the strict `edge > 0.04` bar the site
-uses. Every flag counts, whatever the market's tier that day: the tier is
-computed from this same record, so filtering on it would be circular.
+(src/core/flags.extract_flags, strict=True), which is the site's flag rule:
+the HIGH VALUE verdict for moneylines, a logged edge > 0.04 with a call for
+the other markets. Every flag counts, whatever the market's tier that day:
+the tier is computed from this same record, so filtering on it would be
+circular.
 """
 from __future__ import annotations
 
