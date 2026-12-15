@@ -223,9 +223,8 @@ had not seen the game, and the track record shows the misses next to the hits.
 <br><br>
 <b>What this is not.</b> It is not a betting service, a tipsheet, or a product.
 There is nothing to buy, no picks for sale, and no sportsbook links anywhere on
-this page. Where the model and the market disagree, the page says so, and the Track
-Record tab shows what acting on that disagreement has actually returned, market by
-market, recomputed every morning.
+this page. Picks appear here only once each game is final, next to the price the
+model saw before the game and how the pick did, market by market.
 </div>
 </div>
 """
@@ -261,23 +260,30 @@ the evaluation methodology and the MLB extension are Gooseline's.</p>
 
 
 def build(out="docs/index.html", narrative=None, days=1,
-          db="data/kalshi_prices.db", skip_nfl=False):
+          db="data/kalshi_prices.db", skip_nfl=False, public=True):
+    """public=True is the published page: it prices nothing and shows no
+    unsettled game, only the method and the settled record. public=False is
+    the private build with the day's picks; it never goes to docs/."""
     from src.core.clock import slate_today
     today = slate_today().date()
+    if not public and Path(out).resolve() == Path("docs/index.html").resolve():
+        raise SystemExit("a private build must not be written to docs/index.html")
 
     nfl_body = '<div class="wrap"><p class="sub">NFL page not built this run.</p></div>'
     if not skip_nfl:
         tmp = Path("site_nfl_tmp.html")
-        nfl.build_site(str(tmp), db_path=db)
+        nfl.build_site(str(tmp), db_path=db, public=public)
         html = tmp.read_text(encoding="utf-8")
         tmp.unlink()
         m = re.search(r"<body>(.*)</body>", html, re.S)
         if m:
             nfl_body = m.group(1)
 
-    from src.mlb.rundown import rundown
-    table = rundown(days=days, db_path=db, narrative_path=narrative, log_path=None)
-    slate = table.to_dict("records") if table is not None else []
+    slate = []
+    if not public:
+        from src.mlb.rundown import rundown
+        table = rundown(days=days, db_path=db, narrative_path=narrative, log_path=None)
+        slate = table.to_dict("records") if table is not None else []
     health_p = Path("data/mlb/health.json")
     health = None
     if health_p.exists():
@@ -299,7 +305,7 @@ def build(out="docs/index.html", narrative=None, days=1,
 <div class="sport"><button id="sw-nfl" onclick="sport('nfl')">NFL</button>
 <button id="sw-mlb" class="on" onclick="sport('mlb')">MLB</button></div>
 <div id="page-nfl" class="page">{nfl_body}</div>
-<div id="page-mlb" class="page on">{mlb.render(slate, today, health)}</div>
+<div id="page-mlb" class="page on">{mlb.render(slate, today, health, public=public)}</div>
 {DISCLAIMER}
 </body></html>"""
     Path(out).parent.mkdir(parents=True, exist_ok=True)
@@ -315,5 +321,7 @@ if __name__ == "__main__":
     ap.add_argument("--days", type=int, default=1)
     ap.add_argument("--db", default="data/kalshi_prices.db")
     ap.add_argument("--skip-nfl", action="store_true")
+    ap.add_argument("--private", action="store_true",
+                    help="build with the day's picks; refuses to write docs/index.html")
     a = ap.parse_args()
-    build(a.out, a.mlb_narrative, a.days, a.db, a.skip_nfl)
+    build(a.out, a.mlb_narrative, a.days, a.db, a.skip_nfl, public=not a.private)

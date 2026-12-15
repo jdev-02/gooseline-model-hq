@@ -41,7 +41,7 @@ STALE_MINUTES = 15      # past this, a price is not actionable
 # P(that team fails to cover -1.5) = 1 - WIN_BY_2_GIVEN_WIN * p, which is
 # above 50% for any p below ~70% -- meaning "No, the favorite doesn't cover"
 # is the statistically true favorite for every game short of a real
-# blowout price. Found 2026-09-15 from screenshots of a Kalshi account
+# blowout price. Found 2026-09-15 from a trading pattern seen on Kalshi,
 # buying No on ordinary favorites' run lines across a whole slate; verified
 # against src/mlb/compile games.csv rather than taken on faith. Tracked
 # here exactly like totals and spread were before they earned a card: the
@@ -443,13 +443,16 @@ def rundown(days=1, db_path="data/kalshi_prices.db", edge_threshold=0.04, narrat
                 rec["total_edge"] = round(float(best_t), 3)
                 rec["total_call"] = (best_desc if best_t > edge_threshold
                                      else f"no edge (best {best_desc})")
-        # The word a reader sees, decided by each market's live record
-        # (src/mlb/labels.py). Logged here so the public feed and anyone
-        # rendering it (David's MLB tab) carry the same label as our page.
-        from src.mlb.labels import tier_for, label_for
-        from src.site.names import mlb as _nick
-        rec["tier"] = tier_for(rec)
-        rec["label"] = label_for(rec, _nick)
+        # The word on the card comes from a tier rule that is not part of
+        # this repository (src/mlb/labels.py). Only a build that installed
+        # one stamps it; otherwise the columns stay empty.
+        from src.mlb import labels as _labels
+        if _labels.has_tier_rule():
+            from src.site.names import mlb as _nick
+            rec["tier"] = _labels.tier_for(rec)
+            rec["label"] = _labels.label_for(rec, _nick)
+        else:
+            rec["tier"], rec["label"] = None, None
         rows.append(rec)
     # Deterministic slate order: first pitch, then away, then home.
     from src.core.teams import slate_sort_key
@@ -466,7 +469,7 @@ def rundown(days=1, db_path="data/kalshi_prices.db", edge_threshold=0.04, narrat
     if log_path:
         Path(log_path).parent.mkdir(parents=True, exist_ok=True)
         # config_hash: which frozen config produced this row, so the
-        # qualifying bar counts only bets from the frozen rules
+        # forward record counts only picks made under the locked settings
         # (src/mlb/freeze.py, docs/methodology.md).
         new = table.assign(run_ts=pd.Timestamp.utcnow().isoformat(timespec="seconds"),
                            result=np.nan,

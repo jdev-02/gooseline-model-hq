@@ -322,14 +322,8 @@ sample the idea was born on. The ask-priced version (the "old" line in the
 script) flattered 7.5 by 10 points and the under side generally.
 
 **Verdict: not alive.** No market in either sport has beaten Kalshi.
-The site now says so by rule rather than by prose: a market shows BET only
-when its live paper trade (`data/mlb/paper_trades.csv`) has ≥100 settled
-bets, positive overall and positive over the most recent half
-(`src/mlb/labels.py`); SMALL BET (half a unit) is the same test on ≥20 bets;
-everything else the model flags is PASS, shown with the market's record on
-the card so the disagreement is visible but not acted on. Totals at
-79 settled bets (+1.9%, recent +4.0%) is SMALL BET. It is not
-bettable on 85 games. It needs several hundred, and it needs the inputs
+Totals at 79 settled bets (+1.9%, recent +4.0%) is the only market with a
+positive record, and 85 games is far too few to call it an edge. It needs several hundred, and it needs the inputs
 that actually move totals and that the market may under-price: home-plate
 umpire, weather and wind at outdoor parks, posted lineups. Those are the
 research direction; nothing else in this file is.
@@ -368,9 +362,9 @@ that get overconfident, not Under calls.
 **Fix shipped same day**: `rundown.py` logs `days_before_season_end` on
 every row (last day of that season's own schedule minus the game's date,
 so it needs no external clinch/elimination data). `labels.py` caps any
-Over total call inside that window one tier down (BET → SMALL BET → PASS)
-regardless of the market's aggregate record, and the card's "why" sentence
-says so specifically rather than quoting the generic market record. Under
+Over total call inside that window one tier down regardless of the
+market's aggregate record, and the card's "why" sentence says so
+specifically rather than quoting the generic market record. Under
 calls in the same window are untouched — nothing here shows they are
 harmed, and by the same asymmetry they may be mildly *underconfident*, an
 open question for after the season. `LATE_SEASON_DAYS = 14` is a proxy for

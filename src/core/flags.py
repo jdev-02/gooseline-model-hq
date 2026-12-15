@@ -1,7 +1,7 @@
 """Turn one logged rundown row into the bets it flagged.
 
 Shared by ops/paper_trade.py (the graded record behind the MLB tiers) and
-src/mlb/forward.py (the qualifying bar's forward-bet set), so both read a
+src/mlb/forward.py (the forward record's pick set), so both read a
 flag the same way. Moved here verbatim from paper_trade.py on 2026-12-13.
 On 2026-12-14 strict=True became the site's flag rule (see extract_flags).
 
@@ -43,7 +43,7 @@ def extract_flags(r, pk, result, total, min_edge, edge_col="edge", verd_col="ver
     won, price_age_min) for one logged run of one played game.
 
     strict=True is the site's flag rule, used by the MLB paper record and the
-    qualifying bar:
+    forward record:
       ML      the verdict is a site flag (SITE_ML_FLAGS) and the logged edge
               is >= min_edge (a floor; the verdict carries the real > 0.04)
       SPREAD, FAVNO, TOTAL

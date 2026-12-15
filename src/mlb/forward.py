@@ -1,4 +1,4 @@
-"""The qualifying bar's forward-bet set for MLB.
+"""The forward record for MLB: picks made before first pitch, under locked settings.
 
 A forward bet is one the system flagged and logged, with its price, before
 the game started. The latest run strictly BEFORE the scheduled first pitch
@@ -24,7 +24,7 @@ from src.core.kalshi import (MLB_ALIASES, kalshi_fee, mlb_event_key, mlb_spread_
                              mlb_total_key)
 from src.mlb.freeze import EDGE_BAR, counts
 
-STAKE = 15.0
+STAKE = 1.0   # one flat unit per pick: the record is read in units
 SERIES = {"ML": "KXMLBGAME", "SPREAD": "KXMLBSPREAD", "FAVNO": "KXMLBSPREAD",
           "TOTAL": "KXMLBTOTAL"}
 _PARSERS = {"KXMLBGAME": mlb_event_key, "KXMLBSPREAD": mlb_spread_key,
@@ -172,7 +172,7 @@ def attach_tickers(bets: pd.DataFrame, idx: dict) -> pd.DataFrame:
 def add_clv(bets: pd.DataFrame, quotes: pd.DataFrame) -> pd.DataFrame:
     """Join closing quotes (src/core/kalshi.closing_quotes) and compute CLV in
     cents on the side bought: close cost minus entry cost."""
-    from src.core.qualify import clv
+    from src.core.metrics import clv
     q = quotes.copy()
     q["start_utc"] = _utc(q["start_utc"])
     b = bets.merge(q[["ticker", "start_utc", "yes_bid", "yes_ask", "mins_before"]],

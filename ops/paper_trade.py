@@ -5,7 +5,7 @@ This measures something the backtest structurally cannot see: execution. How
 often was the flagged price already gone, what did the fee actually cost, and
 how much of the modeled edge survived to settlement.
 
-  uv run python ops/paper_trade.py --stake 15 --min-edge 0.04
+  uv run python ops/paper_trade.py --min-edge 0.04
 
 Writes data/mlb/paper_trades.csv and prints the summary.
 """
@@ -23,7 +23,7 @@ from src.mlb.compile import DATA  # noqa: E402
 from src.mlb.forward import pregame_runs  # noqa: E402
 
 ap = argparse.ArgumentParser()
-ap.add_argument("--stake", type=float, default=15.0, help="flat stake per bet")
+ap.add_argument("--stake", type=float, default=1.0, help="flat stake per pick, in units")
 ap.add_argument("--min-edge", type=float, default=0.04)
 ap.add_argument("--kelly", type=float, default=0.0,
                 help="if >0, fraction of Kelly instead of a flat stake")

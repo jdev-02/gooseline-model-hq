@@ -1,7 +1,7 @@
-"""Freeze the live MLB configs for the qualifying bar.
+"""Freeze the live MLB configs for the forward record.
 
-The bar counts a forward bet only if the rules that produced it were frozen
-(docs/methodology.md, "Qualifying bar"). data/mlb/config_freeze.json records
+The forward record counts a pick only if the rules that produced it were
+frozen (docs/methodology.md, "Forward record"). data/mlb/config_freeze.json records
 the sha256 of each live config file plus the edge bar, and one combined hash.
 The rundown stamps the combined hash of what it actually loaded onto every
 logged row (`config_hash`), so a bet counts only when its row's hash equals
@@ -61,7 +61,7 @@ def write_manifest(path: Path = MANIFEST, data_dir: Path = DATA,
         "edge_bar": EDGE_BAR,
         "files": files,
         "config_hash": combine(files, EDGE_BAR),
-        "note": ("Bets count toward the qualifying bar only when their logged "
+        "note": ("Picks count in the forward record only when their logged "
                  "config_hash equals config_hash here and their date is on or "
                  "after window_start. Rewriting this file restarts the count."),
     }
@@ -70,7 +70,7 @@ def write_manifest(path: Path = MANIFEST, data_dir: Path = DATA,
 
 
 def counts(row_hash, row_date, manifest: dict) -> bool:
-    """Does one logged bet count toward the bar?"""
+    """Does one logged pick count in the forward record?"""
     if not isinstance(row_hash, str) or row_hash != manifest.get("config_hash"):
         return False
     start = manifest.get("window_start")

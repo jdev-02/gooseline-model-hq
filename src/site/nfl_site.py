@@ -650,9 +650,62 @@ def health_strip(today, health_path="data/nfl/health.json"):
             f'<details><summary>every check</summary><ul>{rows}</ul></details></div>')
 
 
+PUBLIC_WEEK_NOTE = (
+    '<p class="sub">Picks are published here once each game is final, so this page never '
+    'shows a pick that can still be acted on. The Track Record tab shows how the model has '
+    'done on every settled game.</p>')
+
+
+NFL_WEEK_INTRO = """<p class="sub">No football market has beaten Kalshi's own prices in testing.
+Picking a team to win lost 12% over five seasons (871 bets), and the spread pick covered
+49.2% against a 52.4% breakeven, so every card reads <b>PASS</b>. When the model likes a
+side, the card still shows it with the edge, so you can see where the disagreement is. Tap
+<b>Details</b> on any card for the numbers. Check injuries and inactives before you buy
+anything, because the model cannot see them.</p>
+"""
+
+
+NFL_PARLAY_PANEL = """<div id="parlays" class="panel">
+<h2>Parlay Lab</h2>
+<p class="sub">Combinations of moneylines (at logged Kalshi prices, fees
+included) and spreads (at the standard -110). Pick your risk appetite:
+<b>Safe</b> caps the payout near +120 and ranks by hit chance; these are legs
+where the model and the market mostly agree, so expect them to land often but
+carry little or no edge; you are paying the fees for the fun, not beating anyone.
+<b>Balanced</b> (+120 to +300) and <b>Longshot</b> (+300 to +1000) rank by the
+model's expected profit, which is where real disagreements live. <b>Moonshot</b>
+is the lottery-ticket tier: payouts above +1000, including legs where the model
+disagrees with the market by an amount too large to fully trust, since a gap
+that big often means the model is missing news rather than the market giving
+money away. Moonshot numbers are the model at its least reliable; bet them for
+the sweat, not the math. Read each row as: the model says this combo hits X%,
+the market's prices imply Y%, and the last column is the average result of a $10 bet, blending
+wins and losses at the model's probability: it is not what a winning ticket pays
+(the Payout column is), it is what the bet earns or costs on average if you made
+it many times. Positive means the model thinks you are being paid to take the
+bet; negative means you are paying for the entertainment. Legs
+are independent games only, and parlays multiply the house's cut as well as the
+thrill.</p>
+<div class="bandbar">
+<button id="band-safe" class="bandbtn" onclick="band('safe')">Safe &le;+120</button>
+<button id="band-balanced" class="bandbtn" onclick="band('balanced')">Balanced</button>
+<button id="band-long" class="bandbtn" onclick="band('long')">Longshot</button>
+<button id="band-moon" class="bandbtn" onclick="band('moon')">Moonshot +1000</button>
+<button id="band-all" class="bandbtn on" onclick="band('all')">All</button>
+</div>
+<table><tr><th>Legs</th><th>Model chance</th><th>Market implied chance</th>
+<th>Payout</th><th>Avg profit per $10 bet, win or lose</th></tr>
+{prows}</table>
+</div>
+"""
+
+
 def build_site(out_path="site.html", games_path="data/nfl/games.csv",
                stats_path="data/nfl/team_game_stats.csv", db_path="data/kalshi_prices.db",
-               horizon_days=8, edge_threshold=0.04):
+               horizon_days=8, edge_threshold=0.04, public=True):
+    """public=True (the published site) prices nothing and shows no unsettled
+    game: no cards, no Start-here list and no Parlay Lab. public=False is the
+    private build with this week's cards."""
     df = rd.build_frame(games_path, stats_path)
     hist, by_season, calib = history_tables(df)
 
@@ -696,6 +749,9 @@ def build_site(out_path="site.html", games_path="data/nfl/games.csv",
     # log and the paper trade see). build_site used to re-fit and re-price
     # on its own and had already drifted (code review, 2026-09-15).
     table = None
+    if public:
+        upcoming = upcoming.iloc[0:0]
+        week_note = ""
     if len(upcoming):
         table = rd.rundown(df=df, db_path=db_path, horizon_days=horizon_days,
                            edge_threshold=edge_threshold, html_out=None,
@@ -771,13 +827,23 @@ def build_site(out_path="site.html", games_path="data/nfl/games.csv",
             f'<th>Model: home team wins</th><th>Final margin (home score first)</th>'
             f'<th>Bayesian Model winner pick</th><th>Bayesian Model spread pick</th></tr>{rows}</table></details>')
 
+    parlay_btn = "" if public else \
+        '<button id="b-parlays" onclick="tab(\'parlays\')">Parlay Lab</button>\n'
+    if public:
+        week_body = PUBLIC_WEEK_NOTE
+        parlay_panel = ""
+    else:
+        week_body = (NFL_WEEK_INTRO + week_note + price_age
+                     + ((start_here(week_rows) + tier_buttons(week_rows, "nfl")) if week_rows else "")
+                     + f'<div class="grid">{cards}</div>')
+        parlay_panel = NFL_PARLAY_PANEL.format(prows=prows)
+
     html = f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>NFL Model HQ</title><style>{CSS}</style>
 <script>{TABS_JS}</script></head><body>
 <nav><button id="b-week" class="on" onclick="tab('week')">This Week</button>
-<button id="b-parlays" onclick="tab('parlays')">Parlay Lab</button>
-<button id="b-record" onclick="tab('record')">Track Record</button>
+{parlay_btn}<button id="b-record" onclick="tab('record')">Track Record</button>
 <button id="b-b101" onclick="tab('b101')">Bayesian 101</button></nav>
 <div class="wrap">
 <h1>NFL <span>Model</span> HQ</h1>
@@ -786,51 +852,10 @@ def build_site(out_path="site.html", games_path="data/nfl/games.csv",
 
 <div id="week" class="panel on">
 <h2>This Week</h2>
-<p class="sub">Football uses the same three words as the MLB page: we recommend
-<b style="color:var(--green)">SMALL BET</b> as 0.5 units, <b style="color:var(--green)">BET</b>
-as 1.0 units, and <b>PASS</b> as no bet. A betting market earns its word from its performance
-against Kalshi's own prices, and no football market has earned one. Picking a team to win lost
-12% over five seasons in testing (871 bets), and the spread pick covered 49.2% against a 52.4%
-breakeven, so every card this week reads <b>PASS</b>. When the model likes a side, the card
-still shows it with the edge, so you can see where the disagreement is. Tap <b>Details</b> on
-any card for the numbers. Check injuries and inactives before you buy anything, because the
-model cannot see them.</p>
-{week_note}{price_age}{(start_here(week_rows) + tier_buttons(week_rows, "nfl")) if week_rows else ""}<div class="grid">{cards}</div>
+{week_body}
 </div>
 
-<div id="parlays" class="panel">
-<h2>Parlay Lab</h2>
-<p class="sub">Combinations of moneylines (at logged Kalshi prices, fees
-included) and spreads (at the standard -110). Pick your risk appetite:
-<b>Safe</b> caps the payout near +120 and ranks by hit chance; these are legs
-where the model and the market mostly agree, so expect them to land often but
-carry little or no edge; you are paying the fees for the fun, not beating anyone.
-<b>Balanced</b> (+120 to +300) and <b>Longshot</b> (+300 to +1000) rank by the
-model's expected profit, which is where real disagreements live. <b>Moonshot</b>
-is the lottery-ticket tier: payouts above +1000, including legs where the model
-disagrees with the market by an amount too large to fully trust, since a gap
-that big often means the model is missing news rather than the market giving
-money away. Moonshot numbers are the model at its least reliable; bet them for
-the sweat, not the math. Read each row as: the model says this combo hits X%,
-the market's prices imply Y%, and the last column is the average result of a $10 bet, blending
-wins and losses at the model's probability: it is not what a winning ticket pays
-(the Payout column is), it is what the bet earns or costs on average if you made
-it many times. Positive means the model thinks you are being paid to take the
-bet; negative means you are paying for the entertainment. Legs
-are independent games only, and parlays multiply the house's cut as well as the
-thrill.</p>
-<div class="bandbar">
-<button id="band-safe" class="bandbtn" onclick="band('safe')">Safe &le;+120</button>
-<button id="band-balanced" class="bandbtn" onclick="band('balanced')">Balanced</button>
-<button id="band-long" class="bandbtn" onclick="band('long')">Longshot</button>
-<button id="band-moon" class="bandbtn" onclick="band('moon')">Moonshot +1000</button>
-<button id="band-all" class="bandbtn on" onclick="band('all')">All</button>
-</div>
-<table><tr><th>Legs</th><th>Model chance</th><th>Market implied chance</th>
-<th>Payout</th><th>Avg profit per $10 bet, win or lose</th></tr>
-{prows}</table>
-</div>
-
+{parlay_panel}
 <div id="record" class="panel">
 <h2>Track Record</h2>
 <p class="sub">Everything on this tab is stated from the home team's perspective:
