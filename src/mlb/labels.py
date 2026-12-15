@@ -1,20 +1,13 @@
-"""The word on the card, decided by the record, not by prose.
+"""What the model flags on a row, and each market's settled record.
 
-Three words, each an instruction:
+The flag helpers (ml_flag, spread_flag, totals_flag) say which markets the
+model likes on a row and by how much. market_record and record_phrase read
+the settled paper record (data/mlb/paper_trades.csv).
 
-  BET        one unit. The market has earned it in the live paper trade
-             (data/mlb/paper_trades.csv): at least MIN_BETS settled,
-             profitable overall and over the most recent half.
-  SMALL BET  half a unit. Same conditions on at least SMALL_MIN bets: the
-             market is up, but the sample is still short.
-  PASS       do nothing. The market's live record is negative or too short,
-             or the price is fair. The line still shows what the model
-             likes and by how much, so the disagreement is visible; the
-             record says not to act on it.
-
-When a market's record turns, the word turns with it; nobody edits copy.
-Used by the rundown (so the logged row and the public feed carry the label)
-and by the site (so the page shows the same one).
+Which word a flagged market earns, and any sizing that goes with it, comes
+from a tier rule that is not part of this repository. A build that has one
+installs it with set_tier_rule(); without one every market reads PASS. The
+public site does not show unsettled games at all (src/site/build.py).
 """
 from __future__ import annotations
 
@@ -22,13 +15,52 @@ from pathlib import Path
 
 import pandas as pd
 
-from src.core.qualify import recent_half
+from src.core.metrics import recent_half
 from src.mlb.compile import DATA
 
-MIN_BETS = 100
-SMALL_MIN = 20
 THRESH = 0.04
-UNIT = {"bet": "one unit", "small": "half a unit"}
+
+
+class NoTierRule:
+    """The default rule: no market earns a word above PASS, nothing is sized."""
+
+    def action(self, kind):
+        return "pass"
+
+    def why_not(self, kind):
+        return "no tier rule is installed in this build"
+
+    def word(self, tier):
+        return "PASS" if tier == "pass" else str(tier).upper()
+
+    def unit(self, tier):
+        return ""
+
+    def size_note(self, kind, tier, record, why):
+        return ""
+
+    def start_note(self):
+        return ""
+
+    def intro_html(self):
+        return ""
+
+
+_rule = NoTierRule()
+
+
+def set_tier_rule(rule):
+    """Install a tier rule (an object with NoTierRule's methods); None resets."""
+    global _rule
+    _rule = rule if rule is not None else NoTierRule()
+
+
+def has_tier_rule():
+    return not isinstance(_rule, NoTierRule)
+
+
+def rule():
+    return _rule
 
 
 def _trades():
@@ -54,8 +86,7 @@ def market_record(kind):
     g = t[t["kind"] == kind]
     if not len(g) or not g["stake"].sum():
         return None
-    # Shared with the qualifying bar (src/core/qualify.py) so the two
-    # "recent half" cuts can never drift apart.
+    # src/core/metrics.recent_half: one definition of "the most recent half".
     rec = g[recent_half(g["date"])]
     return {"n": int(len(g)), "w": int(g["won"].sum()),
             "roi": 100 * g["pnl"].sum() / g["stake"].sum(),
@@ -65,15 +96,8 @@ def market_record(kind):
 
 
 def action(kind):
-    """'bet' | 'small' | 'pass' for a market, from its live record alone."""
-    r = market_record(kind)
-    if not r or r["roi"] <= 0 or r["recent_roi"] <= 0:
-        return "pass"
-    if r["n"] >= MIN_BETS:
-        return "bet"
-    if r["n"] >= SMALL_MIN:
-        return "small"
-    return "pass"
+    """The tier rule's word for a market: 'bet' | 'small' | 'pass'."""
+    return _rule.action(kind)
 
 
 def bet_allowed(kind):
@@ -91,17 +115,16 @@ def record_phrase(kind):
 
 
 def why_not_bet(kind):
-    """One clause explaining why a flagged market is not a full BET."""
-    r = market_record(kind)
-    if not r:
-        return "no settled record yet"
-    if r["roi"] <= 0:
-        return "the record is negative"
-    if r["recent_roi"] <= 0:
-        return "the most recent half is negative"
-    if r["n"] < SMALL_MIN:
-        return f"fewer than {SMALL_MIN} settled bets so far ({r['n']})"
-    return f"profitable, but on fewer than {MIN_BETS} settled bets"
+    """One clause from the tier rule: why a flagged market is not a full BET."""
+    return _rule.why_not(kind)
+
+
+def word(tier):
+    return _rule.word(tier)
+
+
+def unit(tier):
+    return _rule.unit(tier)
 
 
 def _num(x):
@@ -198,7 +221,6 @@ def totals_why(row, what):
 
 _RANK = {"bet": 3, "small": 2, "pass": 1}
 _ORDER = {"ML": 0, "SPREAD": 1, "TOTAL": 2}
-WORD = {"bet": "BET", "small": "SMALL BET", "pass": "PASS"}
 
 
 def headline(row):
@@ -236,11 +258,11 @@ def pretty(kind, what, nick=lambda c: c):
 
 
 def label_for(row, nick=lambda c: c):
-    """The exact words on the badge, for the log and the public feed."""
+    """The exact words on the badge, for the log."""
     h = headline(row)
     if h and h[1] in ("bet", "small"):
         kind, tier, what, _ = h
-        return f"{WORD[tier]} · {pretty(kind, what, nick)}"
+        return f"{word(tier)} · {pretty(kind, what, nick)}"
     if not h and str(row.get("verdict", "")).startswith("STALE"):
         return "PRICE STALE · re-check"
     return "PASS"

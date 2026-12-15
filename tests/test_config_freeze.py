@@ -1,4 +1,4 @@
-"""The config freeze behind the qualifying bar: the live MLB configs match the
+"""The config freeze behind the forward record: the live MLB configs match the
 manifest, any change shows up as a new hash, and the rundown stamps the hash
 it actually ran with onto every logged row."""
 import inspect
@@ -14,8 +14,8 @@ from src.mlb.compile import DATA
 def test_live_configs_match_the_manifest():
     m = freeze.load_manifest()
     assert freeze.file_hashes() == m["files"], (
-        "A live MLB config changed. Bets from it will not count toward the "
-        "qualifying bar until the freeze is deliberately rewritten "
+        "A live MLB config changed. Picks from it will not count in the "
+        "forward record until the freeze is deliberately rewritten "
         "(uv run python -m src.mlb.freeze --write), which restarts the count.")
     assert freeze.config_hash() == m["config_hash"]
     assert m["edge_bar"] == freeze.EDGE_BAR == 0.04

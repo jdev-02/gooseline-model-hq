@@ -60,22 +60,14 @@ uv run python -c "from src.mlb.compile import *; ..."   # see run_phase0 / READM
   `data/mlb/totals_config.json`, season 2008.
 - `data/mlb/narrative/YYYY-MM-DD.yaml` + `log.csv` — human tilts and every
   rundown row (model-only and model+narrative), with `result` filled in after
-  the game. Since 2026-09-15 each row also carries `tier` (`bet` / `small` /
-  `pass` / `stale`) and `label` (the exact words on the card: `BET · Over 9.5
-  runs`, `SMALL BET · Over 9.5 runs`, `PASS`, `PRICE STALE · re-check`),
-  decided by `src/mlb/labels.py` from the live paper-trade record. BET is
-  one unit (≥100 settled bets, profitable overall and over the most recent
-  half), SMALL BET half a unit (same on ≥20), PASS do nothing. A `pass` row
-  can still carry a model flag in `verdict` / `spread_call` / `total_call`;
-  the record says not to act on it. Since 2026-09-24 each row also carries
+  the game. The public copy holds settled games only: a row is published
+  once its game is final. The `tier` and `label` columns are filled only by
+  a build with a tier rule installed (`src/mlb/labels.py`) and are empty
+  otherwise. Since 2026-09-24 each row also carries
   `days_before_season_end` (days until that season's own last scheduled
-  game); an Over total call inside the last 14 days is capped one tier
-  down regardless of the market's record (see `docs/baselines.md`'s
-  "Late-season totals" section) — Under calls in the same window are not
-  capped. Anyone rendering this feed elsewhere should show
-  `label`, not derive a word from `verdict`: `verdict` is the raw
-  HIGH VALUE / CAUTIOUS / NO VALUE string the backtests parse, and HIGH VALUE
-  on a moneyline is a losing record, not a recommendation.
+  game); see `docs/baselines.md`'s "Late-season totals" section. `verdict`
+  is the raw HIGH VALUE / CAUTIOUS / NO VALUE string the backtests parse,
+  and HIGH VALUE on a moneyline is a losing record, not a recommendation.
 
 ## Kalshi tickers
 

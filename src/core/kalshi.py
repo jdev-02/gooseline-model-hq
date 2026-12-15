@@ -400,7 +400,7 @@ def match_mlb_event(prices, date, away, home, game_number=1):
 
 
 # ---------------------------------------------------------------------------
-# Closing quotes (the qualifying bar's closing-line value)
+# Closing quotes (the forward record's closing-line value)
 # ---------------------------------------------------------------------------
 # Snapshots land about every two hours, too coarse for a closing price. Kalshi
 # serves 1-minute candles for any market after the fact: recent markets under

@@ -8,5 +8,5 @@
     "totals_config.json": "9e4b17aa715dff627aa71ac4001c68031228f26ba7d0228bdfbda9711fce43bf"
   },
   "config_hash": "607ba61f48f3bc53",
-  "note": "Bets count toward the qualifying bar only when their logged config_hash equals config_hash here and their date is on or after window_start. Rewriting this file restarts the count."
+  "note": "Picks count in the forward record only when their logged config_hash equals config_hash here and their date is on or after window_start. Rewriting this file restarts the count."
 }

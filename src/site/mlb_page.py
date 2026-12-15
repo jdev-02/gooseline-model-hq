@@ -102,7 +102,14 @@ def _cents(p):
     return f"{float(p)*100:.0f}&cent;"
 
 
-_WORD = {"bet": ("BET", "v-high"), "small": ("SMALL BET", "v-small"), "pass": ("PASS", "v-none")}
+_CLS = {"bet": "v-high", "small": "v-small", "pass": "v-none"}
+
+
+def _word(tier):
+    """(word, css class) for a tier; the word comes from the tier rule."""
+    return labels.word(tier), _CLS.get(tier, "v-none")
+
+
 _KIND_LABEL = {"ML": "Moneyline", "SPREAD": "Run line", "TOTAL": "Total runs"}
 _KIND_VERB = {"ML": "Picking a team to win", "SPREAD": "Betting the run line",
               "TOTAL": "Betting total runs"}
@@ -237,13 +244,15 @@ def _how(r, kind, tier, what, edge):
              f'but {_KIND_VERB[kind].lower()} {labels.record_phrase(kind)}. '
              f'<b>Sit this one out</b>: {why}.')
         return f'<div class="how pass">{s}</div>'
-    s = (f'Buy <b>{_pretty(kind, what)}</b>{ptxt} on Kalshi, <b>{labels.UNIT[tier]}</b>. '
+    size = labels.unit(tier)
+    s = (f'Buy <b>{_pretty(kind, what)}</b>{ptxt} on Kalshi{", <b>" + size + "</b>" if size else ""}. '
          f'Edge {edge*100:+.1f}% after fees.')
     if kind == "TOTAL":
         s += " " + _total_context(r, what)
-    if tier == "small":
-        s += (f' <span class="warn">Half a unit because {_KIND_VERB[kind].lower()} '
-              f'{labels.record_phrase(kind)}: {why}.</span>')
+    note = labels.rule().size_note(kind, tier,
+                                   f'{_KIND_VERB[kind].lower()} {labels.record_phrase(kind)}', why)
+    if note:
+        s += f' <span class="warn">{note}</span>'
     return f'<div class="how">{s}</div>'
 
 
@@ -277,16 +286,16 @@ def start_here(slate):
         items.append(
             f'<li data-kick="{kick}" data-what="{_pretty(kind, what)}" '
             f'data-game="{nick(r["away"])} at {nick(r["home"])}">'
-            f'<span class="verdict {_WORD[tier][1]} mini">{_WORD[tier][0]}</span> '
-            f'<b>{_pretty(kind, what)}</b>{ptxt}, {labels.UNIT[tier]}: '
+            f'<span class="verdict {_word(tier)[1]} mini">{_word(tier)[0]}</span> '
+            f'<b>{_pretty(kind, what)}</b>{ptxt}{", " + labels.unit(tier) if labels.unit(tier) else ""}: '
             f'{nick(r["away"])} at {nick(r["home"])}. Edge {edge*100:+.1f}%. '
             + (_total_context(r, what) + " " if kind == "TOTAL" else "")
             + f'<span class="closes" data-kick="{kick}"></span></li>')
     return (f'<div class="start" id="start-mlb" data-run="{run}" data-next="{NEXT_RUNS_UTC}">'
             f'<b>Start here</b>: {len(items)} '
-            f'bet{"s" if len(items) != 1 else ""} today, best first. A unit is the amount you '
-            f'decided to put on one pick before you looked at today\'s games. Each one has to be '
-            f'bought before first pitch.'
+            f'bet{"s" if len(items) != 1 else ""} today, best first. '
+            f'{labels.rule().start_note()}{" " if labels.rule().start_note() else ""}'
+            f'Each one has to be bought before first pitch.'
             f'<ol>{"".join(items)}</ol></div>')
 
 
@@ -295,7 +304,7 @@ def game_card(r):
 
     Three markets, three lines, always in the same order: Moneyline, Run
     line, Total runs. Each carries its own word -- BET, SMALL BET, PASS --
-    decided by that market's own live record (src/mlb/labels.py). The
+    decided by the tier rule (src/mlb/labels.py). The
     headline is the strongest of the three, with one sentence saying what
     to buy, the price, the size, and what makes it win; or, on a PASS, what
     the model likes and why the record says leave it. Every number is under
@@ -317,12 +326,12 @@ def game_card(r):
     for kind in ("ML", "SPREAD", "TOTAL"):
         f = flags.get(kind)
         if f:
-            word, cls = _WORD[f[1]]
+            word, cls = _word(f[1])
             val = (f'<span class="verdict {cls} mini">{word}</span> {_pretty(kind, f[2])} '
                    f'<span class="lnote">{f[3]*100:+.1f}%'
                    f'{" &middot; market unproven" if f[1] == "pass" else ""}</span>')
         else:
-            word, cls = _WORD["pass"]
+            word, cls = _word("pass")
             val = f'<span class="verdict {cls} mini">{word}</span> <span class="lnote">price is fair</span>'
         mkt_rows.append(f'<div class="mrow"><span class="mlab">{_KIND_LABEL[kind]}</span>{val}</div>')
     mkts = f'<div class="mkts">{"".join(mkt_rows)}</div>'
@@ -330,7 +339,7 @@ def game_card(r):
     # ---- headline ----
     if head:
         kind, tier, what, edge = head
-        word, cls = _WORD[tier]
+        word, cls = _word(tier)
         badge = (f'<span class="verdict {cls}">{word} &middot; {_pretty(kind, what)}</span>'
                  if tier != "pass" else f'<span class="verdict {cls}">{word}</span>')
         body = _how(r, kind, tier, what, edge)
@@ -502,19 +511,20 @@ def _history():
 
 def ml_record():
     """The live moneyline record phrase (src/mlb/labels.py), from the same
-    file Live Bet Performance renders, so prose and table cannot disagree."""
+    file the Forward Record renders, so prose and table cannot disagree."""
     return labels.record_phrase("ML")
 
 
 def live_performance_html():
-    """Every flagged bet the daily cron has settled, sourced straight from
-    data/mlb/paper_trades.csv. That file was already regenerated every day by
-    mlb-daily.yml; this is the piece that was missing — the numbers went into
-    a CSV in git and nowhere a person would ever see them."""
+    """Every flagged pick that has settled, from data/mlb/paper_trades.csv,
+    in units: each pick risks one flat stake, so a result of +0.85 is 85% of
+    one stake in profit. Units, not dollars, so the record reads the same at
+    any stake size."""
     p = DATA / "paper_trades.csv"
     if not p.exists() or not len(pd.read_csv(p)):
         return ""
     t = pd.read_csv(p).sort_values("date")
+    t["u"] = (t["pnl"] / t["stake"]).where(t["stake"] > 0, 0.0)
     mk = t["market"].astype(str).str.upper()
     # FAVNO is a structural, model-independent bet (see src/mlb/rundown.py)
     # picked up from an observed trading pattern, not something the
@@ -524,8 +534,8 @@ def live_performance_html():
     model_t = t[mk != "FAVNO"]
     favno_t = t[mk == "FAVNO"]
     n, wins = len(model_t), int(model_t["won"].sum())
-    staked, pnl = model_t["stake"].sum(), model_t["pnl"].sum()
-    roi = 100 * pnl / staked if staked else 0.0
+    units = model_t["u"].sum()
+    roi = 100 * units / n if n else 0.0
     # Moneyline and totals are different markets with different records;
     # one blended number hid that. Totals is the market worth watching.
     mmk = model_t["market"].astype(str).str.upper()
@@ -533,43 +543,42 @@ def live_performance_html():
     model_t["kind"] = np.select([mmk == "ML", mmk == "SPREAD"], ["Moneyline", "Spread"], "Totals")
     by_kind = "".join(
         f'<tr><td>{k}</td><td>{len(g)}</td><td>{int(g.won.sum())}-{len(g)-int(g.won.sum())}</td>'
-        f'<td>{"+" if g.pnl.sum() >= 0 else ""}${g.pnl.sum():.2f}</td>'
-        f'<td>{(100*g.pnl.sum()/g.stake.sum() if g.stake.sum() else 0):+.1f}%</td></tr>'
+        f'<td>{g.u.sum():+.2f}</td>'
+        f'<td>{(100*g.u.sum()/len(g) if len(g) else 0):+.1f}%</td></tr>'
         for k, g in model_t.groupby("kind"))
     if len(favno_t):
         by_kind += (f'<tr><td>Favorite fade (research)</td><td>{len(favno_t)}</td>'
                     f'<td>{int(favno_t.won.sum())}-{len(favno_t)-int(favno_t.won.sum())}</td>'
-                    f'<td>{"+" if favno_t.pnl.sum() >= 0 else ""}${favno_t.pnl.sum():.2f}</td>'
-                    f'<td>{(100*favno_t.pnl.sum()/favno_t.stake.sum() if favno_t.stake.sum() else 0):+.1f}%</td></tr>')
+                    f'<td>{favno_t.u.sum():+.2f}</td>'
+                    f'<td>{100*favno_t.u.sum()/len(favno_t):+.1f}%</td></tr>')
     t = model_t
-    t["cum_pnl"] = t["pnl"].cumsum()   # recompute: the file's cum_pnl interleaves FAVNO rows
+    t["cum_u"] = t["u"].cumsum()   # the file's cum_pnl interleaves FAVNO rows
 
     rows = "".join(
         f'<tr><td>{x.date}</td><td>{x.market}</td><td>{x.pick}</td>'
         f'<td>{x.ask*100:.0f}&cent;</td><td>{x.edge*100:+.1f}%</td>'
         f'<td class="{"hit" if x.won else "miss"}">{"WON" if x.won else "lost"}</td>'
-        f'<td class="{"hit" if x.pnl >= 0 else "miss"}">{"+" if x.pnl >= 0 else ""}${x.pnl:.2f}</td>'
-        f'<td>{"+" if x.cum_pnl >= 0 else ""}${x.cum_pnl:.2f}</td></tr>'
+        f'<td class="{"hit" if x.u >= 0 else "miss"}">{x.u:+.2f}</td>'
+        f'<td>{x.cum_u:+.2f}</td></tr>'
         for x in t.tail(40).itertuples())
 
     return f"""
-<h2>Live Bet Performance</h2>
-<p class="sub">Every game the model flagged HIGH VALUE, staked at a flat $15 and settled
-against the real final score, updated automatically every morning by the same run that
-prices tomorrow's slate. This is a record of what following the site would have earned,
-not the walk-forward backtest below. It started 2026-08-27 and is still a small
-sample. Treat the win rate honestly and the dollar figure as a rough slippage estimate
-until this has run for a full season.</p>
+<h2>Forward Record</h2>
+<p class="sub">Every pick the model flagged before first pitch, at the price it was logged
+at, settled against the real final score. Results are in units of one flat stake per pick,
+after Kalshi fees. This is the forward record, not the walk-forward backtest below. It
+started 2026-08-27 and is still a small sample, so read the totals as an estimate until it
+has run for a full season.</p>
 <div class="metrics-row">
-<div class="mrow"><span class="mn">{n}</span><span class="ml">bets settled</span></div>
+<div class="mrow"><span class="mn">{n}</span><span class="ml">picks settled</span></div>
 <div class="mrow"><span class="mn">{wins}-{n-wins}</span><span class="ml">record</span></div>
-<div class="mrow"><span class="mn">${pnl:+.2f}</span><span class="ml">P&amp;L on ${staked:.0f} staked</span></div>
+<div class="mrow"><span class="mn">{units:+.2f}</span><span class="ml">units over {n} picks</span></div>
 <div class="mrow"><span class="mn">{roi:+.1f}%</span><span class="ml">ROI</span></div>
 </div>
-<table><tr><th>By market</th><th>Bets</th><th>Record</th><th>P&amp;L</th><th>ROI</th></tr>{by_kind}</table>
-{"<p class='sub'><i>Favorite fade is not a model signal: it bets that an ordinary favorite (50-70% to win) does not win by 2 or more runs, a base rate measured from 44,000+ games, independent of anything the model thinks. Tracked here because it is a real, testable claim; it is not on the game cards and does not affect any BET/SMALL BET/PASS word until it earns its own record the same way the other three did.</i></p>" if len(favno_t) else ""}
+<table><tr><th>By market</th><th>Picks</th><th>Record</th><th>Units</th><th>ROI</th></tr>{by_kind}</table>
+{"<p class='sub'><i>Favorite fade is not a model signal: it bets that an ordinary favorite (50-70% to win) does not win by 2 or more runs, a base rate measured from 44,000+ games, independent of anything the model thinks. Tracked here because it is a real, testable claim; it is not on the game cards.</i></p>" if len(favno_t) else ""}
 <table><tr><th>Date</th><th>Market</th><th>Pick</th><th>Price</th><th>Edge</th>
-<th>Result</th><th>P&amp;L</th><th>Running total</th></tr>{rows}</table>
+<th>Result</th><th>Units</th><th>Running total</th></tr>{rows}</table>
 """
 
 
@@ -776,9 +785,18 @@ def tier_buttons(slate, scope):
     return f'<div class="bandbar tierbar">{btns}</div>'
 
 
-def render(slate, today, health=None):
+PUBLIC_SLATE_NOTE = (
+    '<p class="sub">Picks are published here once each game is final, so this page never '
+    'shows a pick that can still be acted on. Every settled pick, with the price it was '
+    'logged at and how it did, is on the Track Record tab.</p>')
+
+
+def render(slate, today, health=None, public=True):
+    """The MLB page. public=True (the published site) shows no unsettled game:
+    no cards, no Start-here list and no Parlay Lab, only the settled record.
+    public=False is the private build with the day's slate."""
     from src.core.teams import slate_sort_key
-    slate = sorted(slate, key=slate_sort_key)
+    slate = [] if public else sorted(slate, key=slate_sort_key)
     cards = "".join(game_card(r) for r in slate) or \
         '<p class="sub">No games in the upcoming window.</p>'
     tiers = (start_here(slate) + tier_buttons(slate, "mlb")) if slate else ""
@@ -792,10 +810,25 @@ def render(slate, today, health=None):
         f'</td></tr>' for p in parlays) or \
         '<tr><td colspan="5">Needs upcoming games and prices.</td></tr>'
 
+    if public:
+        slate_body = PUBLIC_SLATE_NOTE
+    else:
+        slate_body = f"""<p class="sub">Every card shows three markets in the same order: <b>Moneyline</b> (who
+wins), <b>Run line</b> (wins by 2 or more, or loses by no more than 1), and <b>Total runs</b>
+(over or under a number), each with the word its market has earned.</p>
+{labels.rule().intro_html()}
+<p class="sub">Records so far: picking a team to win {labels.record_phrase("ML")}; the run
+line {labels.record_phrase("SPREAD")}; total runs {labels.record_phrase("TOTAL")}. Tap
+<b>Details</b> on any card for the numbers, and check the lineup before you buy.</p>
+{tiers}
+<div class="grid">{cards}</div>"""
+    parlay_btn = "" if public else \
+        '<button id="b-mparlays" onclick="mtab(\'mparlays\')">Parlay Lab</button>\n'
+    parlay_panel = "" if public else PARLAY_PANEL.format(ml_record=ml_record(), prows=prows)
+
     return f"""
 <nav><button id="b-mweek" class="on" onclick="mtab('mweek')">Today's Slate</button>
-<button id="b-mparlays" onclick="mtab('mparlays')">Parlay Lab</button>
-<button id="b-mrecord" onclick="mtab('mrecord')">Track Record</button>
+{parlay_btn}<button id="b-mrecord" onclick="mtab('mrecord')">Track Record</button>
 <button id="b-mb101" onclick="mtab('mb101')">Bayesian 101</button></nav>
 <div class="wrap">
 <h1>MLB <span>Model</span> HQ</h1>
@@ -804,28 +837,23 @@ def render(slate, today, health=None):
 
 <div id="mweek" class="panel on">
 <h2>Today's Slate</h2>
-<p class="sub">Every card shows three markets in the same order: <b>Moneyline</b> (who
-wins), <b>Run line</b> (wins by 2 or more, or loses by no more than 1), and <b>Total runs</b>
-(over or under a number). Next to each market is a word that tells you what to do: we
-recommend <b style="color:var(--green)">SMALL BET</b> as 0.5 units, <b style="color:var(--green)">BET</b>
-as 1.0 units, and <b>PASS</b> as no bet.</p>
-<p class="sub">Each market earns its word from its own live record: BET needs at least
-{labels.MIN_BETS} settled bets that are profitable overall and over the most recent half,
-and SMALL BET needs the same on at least {labels.SMALL_MIN}. When the model likes a side in
-a market that has not earned its word yet, that market's row on the card still shows the side
-and the edge under PASS, so you can see the disagreement without being told to buy it.</p>
-<p class="sub">Records so far: picking a team to win {labels.record_phrase("ML")}; the run
-line {labels.record_phrase("SPREAD")}; total runs {labels.record_phrase("TOTAL")}. Tap
-<b>Details</b> on any card for the numbers, and check the lineup before you buy.</p>
-{tiers}
-<div class="grid">{cards}</div>
+{slate_body}
 </div>
+{parlay_panel}
+<div id="mrecord" class="panel">{live_performance_html()}<h2>Track Record</h2>{track_record_html()}</div>
+<div id="mb101" class="panel"><h2>Bayesian 101</h2>{B101.replace("{ML_RECORD}", ml_record())}</div>
 
+<footer>All numbers on this page carry a margin of error, shown for transparency. This site is
+not financial or gambling advice; it is a visualization of probabilities.</footer>
+</div>"""
+
+
+PARLAY_PANEL = """
 <div id="mparlays" class="panel">
 <h2>Parlay Lab</h2>
 <p class="sub"><b>Read this first.</b> Every leg here is a moneyline or run-line pick, the
 two markets where the model has lost against the market (picking a team to win
-{ml_record()}; run line 40&ndash;44% covers). The "avg profit" column is the model's
+{ml_record}; run line 40&ndash;44% covers). The "avg profit" column is the model's
 own opinion of the combo, not a realized result, and a parlay multiplies each leg's
 shortfall along with the payout. This tab is here for transparency about what the model
 believes, not as a recommendation.
@@ -850,10 +878,4 @@ along with the thrill.</p>
 <table><tr><th>Legs</th><th>Model chance</th><th>Market implied chance</th>
 <th>Payout</th><th>Avg profit per $10 bet, win or lose</th></tr>{prows}</table>
 </div>
-
-<div id="mrecord" class="panel">{live_performance_html()}<h2>Track Record</h2>{track_record_html()}</div>
-<div id="mb101" class="panel"><h2>Bayesian 101</h2>{B101.replace("{ML_RECORD}", ml_record())}</div>
-
-<footer>All numbers on this page carry a margin of error, shown for transparency. This site is
-not financial or gambling advice; it is a visualization of probabilities.</footer>
-</div>"""
+"""

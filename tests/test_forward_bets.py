@@ -1,4 +1,4 @@
-"""Forward-bet selection for the qualifying bar: only a run logged before
+"""Forward-record pick selection: only a run logged before
 first pitch counts, doubleheaders stay separate, the 4% bar is strict, and the
 contract and closing-price side match what was bought. Synthetic data only."""
 import numpy as np

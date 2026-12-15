@@ -1,8 +1,13 @@
 """Health gate for the MLB daily run. Every facet the model depends on is
 checked against the clock, not assumed.
 
-  uv run python ops/healthcheck.py --stage data    # after rundown, before site
+  uv run python ops/healthcheck.py --stage data    # after the data refresh
   uv run python ops/healthcheck.py --stage site    # after the site is built
+
+The default is the public run: the data refresh and the published page,
+which prices nothing and must show no unsettled game. --private is the
+run that prices the slate (the rundown checks) and checks the private page
+given by --site.
 
 Each check is HARD (the run is unhealthy; exit 1 so the workflow fails and
 the watchdog re-dispatches) or SOFT (recorded and shown, does not fail).
@@ -104,7 +109,7 @@ def _todays_schedule(today):
     return pd.DataFrame(rows), p
 
 
-def stage_data(rep, today):
+def stage_data(rep, today, public=True):
     # 1. The schedule was pulled this run.
     sched, sp = _todays_schedule(today)
     age = _file_age_min(sp)
@@ -140,7 +145,7 @@ def stage_data(rep, today):
             f"{len(finals) - len(unsettled)}/{len(finals)} finals carry scores")
     log_p = DATA / "narrative" / "log.csv"
     log = pd.read_csv(log_p, low_memory=False) if log_p.exists() else pd.DataFrame()
-    if len(log):
+    if len(log) and not public:
         ylog = log[log["date"] == str(today - timedelta(days=1))]
         ylog = ylog.sort_values("run_ts").drop_duplicates("game_pk", keep="last")
         played_pks = set(finals.loc[finals["played"].astype(bool), "game_pk"].astype(int))
@@ -149,14 +154,15 @@ def stage_data(rep, today):
                 f"{len(open_rows)} logged games still without a result")
 
     # 4. Today's rundown: one fresh row per upcoming game, fully populated.
-    tlog = log[log["date"] == str(today)] if len(log) else pd.DataFrame()
+    # The public run does not price anything, so this is the private run's.
+    tlog = log[log["date"] == str(today)] if len(log) and not public else pd.DataFrame()
+    run_age = None
     if len(tlog):
         tlog = tlog.sort_values("run_ts").drop_duplicates("game_pk", keep="last")
         run_age = _age_min(tlog["run_ts"].max())
-    else:
-        run_age = None
-    rep.add("rundown ran this run", run_age is not None and run_age <= RUN_MAX_AGE,
-            "no rows for today" if run_age is None else f"latest row {run_age:.0f} min old")
+    if not public:
+        rep.add("rundown ran this run", run_age is not None and run_age <= RUN_MAX_AGE,
+                "no rows for today" if run_age is None else f"latest row {run_age:.0f} min old")
     if len(tlog) and len(upcoming):
         logged = set(tlog["game_pk"].astype(int))
         miss = sorted(set(upcoming["game_pk"].astype(int)) - logged)
@@ -219,8 +225,8 @@ def stage_data(rep, today):
                 "feature_cols in sync" if not extra else f"config names unknown features {extra}")
 
 
-def stage_site(rep, today):
-    idx = ROOT / "docs" / "index.html"
+def stage_site(rep, today, public=True, site=None):
+    idx = Path(site) if site else ROOT / "docs" / "index.html"
     age = _file_age_min(idx)
     rep.add("site rebuilt this run", age is not None and age <= RUN_MAX_AGE,
             "missing" if age is None else f"{age:.0f} min old, {idx.stat().st_size // 1024} KB")
@@ -228,6 +234,14 @@ def stage_site(rep, today):
         return
     html = idx.read_text(encoding="utf-8", errors="replace")
     rep.add("site dated today", f"generated {today}" in html, f"looked for 'generated {today}'")
+    if public:
+        # The published page shows no unsettled game: no card at all. Cards
+        # are the only elements that carry data-teams.
+        n_cards = html.count('data-teams="')
+        rep.add("public page shows no unsettled game", n_cards == 0,
+                "no game cards" if n_cards == 0 else f"{n_cards} game card(s) on the public page")
+        rep.add("site has a freshness strip", 'class="health ' in html, "health strip rendered", hard=False)
+        return
     sched, _ = _todays_schedule(today)
     if sched is not None and len(sched):
         up = sched[sched["status"].isin(UPCOMING_STATES)]
@@ -240,7 +254,7 @@ def stage_site(rep, today):
         shown = [f"{r.away} @ {r.home}" for r in up.itertuples()
                  if f'data-teams="{r.away}@{r.home}"' in html]
         rep.add("site shows every upcoming game", len(shown) == len(up),
-                f"{len(shown)}/{len(up)} matchups found in docs/index.html")
+                f"{len(shown)}/{len(up)} matchups found in {idx.name}")
     rep.add("site has a freshness strip", 'class="health ' in html, "health strip rendered", hard=False)
 
 
@@ -248,12 +262,17 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--stage", choices=["data", "site"], required=True)
     ap.add_argument("--today", default=None, help="YYYY-MM-DD, default: today UTC-4")
+    ap.add_argument("--private", action="store_true", help="the run that prices the slate")
+    ap.add_argument("--site", default=None, help="page to check (default docs/index.html)")
     a = ap.parse_args()
     # The slate is an Eastern-time notion; the runners are UTC.
     from src.core.clock import slate_today
     today = date.fromisoformat(a.today) if a.today else slate_today().date()
     rep = Report(a.stage)
-    (stage_data if a.stage == "data" else stage_site)(rep, today)
+    if a.stage == "data":
+        stage_data(rep, today, public=not a.private)
+    else:
+        stage_site(rep, today, public=not a.private, site=a.site)
 
     prev = json.loads(HEALTH.read_text()) if HEALTH.exists() and a.stage == "site" else {}
     checks = [c for c in prev.get("checks", []) if c.get("stage") != a.stage] if prev else []

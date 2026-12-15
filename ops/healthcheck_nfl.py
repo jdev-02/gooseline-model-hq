@@ -8,8 +8,13 @@ Kalshi's live, in-progress price for all eight -- three read as 30-44%
 gate independently re-derives kickoff for every card the site actually
 shows and fails loudly if one slips through anyway.
 
-  uv run python ops/healthcheck_nfl.py --stage data    # after rundown, before site
+  uv run python ops/healthcheck_nfl.py --stage data    # after the data refresh
   uv run python ops/healthcheck_nfl.py --stage site    # after the site is built
+
+The default is the public run: the data refresh and the published page,
+which prices nothing and must show no unsettled game. --private is the
+run that prices the week (the rundown checks) and checks the private page
+given by --site.
 
 Writes data/nfl/health.json, rendered by src/site/nfl_site.py as the run
 health strip.
@@ -67,7 +72,7 @@ def _kickoff_utc(gameday, gametime):
     return t.dt.tz_convert("UTC").iloc[0]
 
 
-def stage_data(rep, today):
+def stage_data(rep, today, public=True):
     gp = DATA / "games.csv"
     age = _file_age_min(gp)
     marker = DATA / ".games_csv_source"
@@ -98,6 +103,8 @@ def stage_data(rep, today):
             "none blank" if blank.empty else
             f"{len(blank)} completed game(s) with no roof, e.g. {blank['game_id'].iloc[0]}")
 
+    if public:
+        return   # the public run prices nothing; the rundown checks are the private run's
     horizon = games[games["result"].isna() & (games["gameday"] >= today)
                     & (games["gameday"] <= today + timedelta(days=8))]
     if not len(horizon):
@@ -185,14 +192,22 @@ def stage_data(rep, today):
             rep.add("kalshi-snapshot alive (NFL series)", False, "no KXNFL snapshots logged", hard=False)
 
 
-def stage_site(rep, today):
-    idx = ROOT / "docs" / "index.html"
+def stage_site(rep, today, public=True, site=None):
+    idx = Path(site) if site else ROOT / "docs" / "index.html"
     age = _file_age_min(idx)
     rep.add("site rebuilt this run", age is not None and age <= RUN_MAX_AGE,
             "missing" if age is None else f"{age:.0f} min old, {idx.stat().st_size // 1024} KB")
     if age is None:
         return
     html = idx.read_text(encoding="utf-8", errors="replace")
+    if public:
+        # The published page shows no unsettled game: no card at all. Cards
+        # are the only elements that carry data-teams.
+        n_cards = html.count('data-teams="')
+        rep.add("public page shows no unsettled game", n_cards == 0,
+                "no game cards" if n_cards == 0 else f"{n_cards} game card(s) on the public page")
+        rep.add("site has a freshness strip", 'class="health ' in html, "health strip rendered", hard=False)
+        return
 
     gp = DATA / "games.csv"
     if not gp.exists():
@@ -227,13 +242,18 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--stage", choices=["data", "site"], required=True)
     ap.add_argument("--today", default=None)
+    ap.add_argument("--private", action="store_true", help="the run that prices the week")
+    ap.add_argument("--site", default=None, help="page to check (default docs/index.html)")
     a = ap.parse_args()
     # tz-naive, to compare against games.csv's tz-naive gameday column
     # (rundown.py and nfl_site.py both key off Eastern-local dates this way).
     from src.core.clock import slate_today
     today = pd.Timestamp(a.today) if a.today else slate_today()
     rep = Report()
-    (stage_data if a.stage == "data" else stage_site)(rep, today)
+    if a.stage == "data":
+        stage_data(rep, today, public=not a.private)
+    else:
+        stage_site(rep, today, public=not a.private, site=a.site)
 
     prev = json.loads(HEALTH.read_text()) if HEALTH.exists() else {}
     checks = [c for c in prev.get("checks", []) if c.get("stage") != a.stage] if prev else []
