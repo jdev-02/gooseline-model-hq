@@ -66,11 +66,14 @@ def test_doubleheader_games_are_kept_separate():
     assert bets.set_index("game_pk").loc[1, "won"] and not g2["won"]
 
 
-def test_edge_bar_is_strict():
+def test_moneyline_follows_the_site_verdict_not_the_rounded_edge():
+    # A logged 0.040 with HIGH VALUE was > 0.04 before rounding: a site flag.
+    # The same 0.040 with CAUTIOUS was not.
     log = pd.DataFrame([_row(1, "2026-09-20T15:00:00+00:00", edge=0.04),
-                        _row(3, "2026-09-21T15:00:00+00:00", edge=0.0401, date="2026-09-21")])
+                        _row(3, "2026-09-21T15:00:00+00:00", edge=0.04, date="2026-09-21",
+                             verdict="CAUTIOUS &mdash; NYY")])
     bets, stats = forward.build_bets(log, _games())
-    assert list(bets["game_pk"]) == [3]
+    assert list(bets["game_pk"]) == [1]
     assert stats["flags_dropped_strict_bar"] == 1
 
 

@@ -20,6 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from src.core.flags import extract_flags  # noqa: E402
 from src.core.kalshi import kalshi_fee  # noqa: E402
 from src.mlb.compile import DATA  # noqa: E402
+from src.mlb.forward import pregame_runs  # noqa: E402
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--stake", type=float, default=15.0, help="flat stake per bet")
@@ -57,20 +58,31 @@ if args.sport == "nfl":
     log["game_pk"] = log.get("game_id", log.get("date"))
 else:
     games = pd.read_csv(games_path,
-                        usecols=["game_pk", "played", "result", "home_score", "away_score"])
+                        usecols=["game_pk", "played", "result", "home_score", "away_score",
+                                 "game_datetime_utc"])
     g = games.set_index("game_pk")
 
 edge_col = "edge" if args.stream == "model" else "edge_narrative"
 verd_col = "verdict" if args.stream == "model" else "verdict_narrative"
 
-# One row per game per run; keep the LAST run before the game, which is the
-# price a human acting on the page would most plausibly have seen.
-log = log.sort_values("run_ts").drop_duplicates(["game_pk", "date"], keep="last")
-# itertuples() renames any column with a dot in it ("p_over_8.5") to a
-# positional "_35", so getattr(r, "p_over_8.5") was NaN on every row and no
-# totals bet was ever recorded here -- the site's Live Bet Performance has
-# only ever shown moneylines. Found 2026-09-15.
-log = log.rename(columns={c: c.replace(".", "_") for c in log.columns if "." in c})
+if args.sport == "mlb":
+    # The latest run strictly BEFORE scheduled first pitch, read with the
+    # site's flag rule (strict=True). Until 2026-12-14 this kept the last run
+    # whenever it ran, so 7 trades came from runs logged after first pitch,
+    # and it used >= 0.04 on the rounded edge. pregame_runs also renames the
+    # dotted columns (see below).
+    log, _ = pregame_runs(log, games)
+    strict = True
+else:
+    # One row per game per run; keep the LAST run before the game, which is
+    # the price a human acting on the page would most plausibly have seen.
+    log = log.sort_values("run_ts").drop_duplicates(["game_pk", "date"], keep="last")
+    # itertuples() renames any column with a dot in it ("p_over_8.5") to a
+    # positional "_35", so getattr(r, "p_over_8.5") was NaN on every row and
+    # no totals bet was ever recorded here -- the site's Live Bet Performance
+    # has only ever shown moneylines. Found 2026-09-15.
+    log = log.rename(columns={c: c.replace(".", "_") for c in log.columns if "." in c})
+    strict = False
 
 rows = []
 for r in log.itertuples(index=False):
@@ -81,7 +93,7 @@ for r in log.itertuples(index=False):
     total = float(g.loc[pk, "home_score"] + g.loc[pk, "away_score"])
 
     rows.extend(extract_flags(r, pk, result, total, args.min_edge,
-                              edge_col=edge_col, verd_col=verd_col))
+                              edge_col=edge_col, verd_col=verd_col, strict=strict))
 
 if not rows:
     print("no settled bets at this threshold yet")

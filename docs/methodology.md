@@ -88,10 +88,20 @@ rolling last 200 bets goes negative.
 
 **Definitions.**
 
-- **Flagged:** model edge strictly above the 4% bar, the same rule the site
-  uses. Every flag counts, whatever tier the market is on that day; the tier
-  is computed from this same record, so counting only BET and SMALL BET rows
-  would be circular.
+- **Flagged:** the same rule the site uses to show a flag
+  (`src/core/flags.py`, `strict=True`).
+  - Moneyline: the HIGH VALUE verdict. It is set on the unrounded edge
+    being above 4% and the price being no older than 15 minutes. The log
+    rounds the edge to 3 decimals, so a logged 0.040 can be a flag.
+  - Run line and totals: a call plus a logged edge strictly above 0.04.
+  - Favorite no-cover is tracked under the same rule, though the site shows
+    it as research only.
+
+  Every flag counts, whatever tier the market is on that day. The tier is
+  computed from this same record, so counting only BET and SMALL BET rows
+  would be circular. Since 2026-12-14 the paper record behind the tiers
+  (`ops/paper_trade.py`) uses the same pregame runs and the same rule, so
+  the two agree bet for bet.
 - **Forward (MLB):** the latest logged run strictly before scheduled first
   pitch (`games.csv` `game_datetime_utc`). A run logged at or after first
   pitch never counts. A game with no earlier run contributes nothing.

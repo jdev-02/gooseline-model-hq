@@ -3,20 +3,20 @@ Every forward bet is included; none was made under the frozen config.
 
 MLB qualifying-bar report
 manifest config_hash 607ba61f48f3bc53, window_start None
-bets in this report 327; counting toward the bar 0
+bets in this report 331; counting toward the bar 0
 
 Forward-bet filter (src/mlb/forward.py):
   log rows 1329, of which logged at or after first pitch 13
   games with no run before first pitch 1 of 400
-  paper trades that came from a run logged after first pitch: 7
-  flags dropped by the strict > 4% bar (kept by paper_trade's >=): 7
-  tickers found 327/327; closing quotes 327/327, quote age at first pitch median 0 min, max 3 min
+  paper record and forward bets agree on 331 bets (paper 331, forward 331)
+  flags dropped by the site's flag rule (kept by the old >= 0.04 rule): 3
+  tickers found 331/331; closing quotes 331/331, quote age at first pitch median 0 min, max 3 min
 
 MLB moneyline
-  bets 115 of 400 needed, 2026-08-29 to 2026-09-27 (3-month span: no)
-  ROI after fees -0.4% against a threshold of +13.1%; recent half +23.1% on 65
-  CLV mean -0.06c, 95% lower end -0.28c, coverage 115/115
-  info: ROI 90% lower bound -14.5%; rolling last 200 ROI n/a
+  bets 119 of 400 needed, 2026-08-29 to 2026-09-27 (3-month span: no)
+  ROI after fees -1.9% against a threshold of +12.8%; recent half +19.4% on 67
+  CLV mean -0.05c, 95% lower end -0.27c, coverage 119/119
+  info: ROI 90% lower bound -15.8%; rolling last 200 ROI n/a
   FAIL (size_bets, size_months, roi_bar, clv_bar)
 
 MLB spread
