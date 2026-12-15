@@ -48,7 +48,9 @@ def ensemble_margins(df, seasons, path=MARGINS):
         p["sigma"] = rd.RECAL_SCALE * p["sigma"]
         p = p[["game_id", "season", "week", "home_team", "away_team", "y", "mu", "sigma"]]
         have = pd.concat([have, p], ignore_index=True)
-        have.to_csv(path, index=False, float_format="%.6g")
+        # The file is public: only finished games (y known) are written, so it
+        # never carries the model's margin for a game not yet played.
+        have[have["y"].notna()].to_csv(path, index=False, float_format="%.6g")
         print(f"  {s}: {len(p)} games, {time.time() - t:.0f}s", file=sys.stderr)
     return have
 
