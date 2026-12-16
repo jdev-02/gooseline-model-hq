@@ -1,31 +1,10 @@
 {
-  "run_ts": "2026-12-16T08:55:56+00:00",
+  "run_ts": "2026-12-16T22:59:41+00:00",
   "run_date": "2026-12-16",
   "ok": true,
   "hard_failures": [],
   "warnings": [],
   "checks": [
-    {
-      "name": "games.csv refreshed",
-      "ok": true,
-      "hard": true,
-      "detail": "0 min old",
-      "stage": "data"
-    },
-    {
-      "name": "roof labels known",
-      "ok": true,
-      "hard": true,
-      "detail": "all known",
-      "stage": "data"
-    },
-    {
-      "name": "every completed game has a roof",
-      "ok": true,
-      "hard": true,
-      "detail": "none blank",
-      "stage": "data"
-    },
     {
       "name": "site rebuilt this run",
       "ok": true,
@@ -46,6 +25,27 @@
       "hard": false,
       "detail": "health strip rendered",
       "stage": "site"
+    },
+    {
+      "name": "games.csv refreshed",
+      "ok": true,
+      "hard": true,
+      "detail": "0 min old",
+      "stage": "data"
+    },
+    {
+      "name": "roof labels known",
+      "ok": true,
+      "hard": true,
+      "detail": "all known",
+      "stage": "data"
+    },
+    {
+      "name": "every completed game has a roof",
+      "ok": true,
+      "hard": true,
+      "detail": "none blank",
+      "stage": "data"
     }
   ]
 }
