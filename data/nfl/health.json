@@ -1,31 +1,10 @@
 {
-  "run_ts": "2026-12-18T22:50:38+00:00",
+  "run_ts": "2026-12-18T22:50:42+00:00",
   "run_date": "2026-12-18",
   "ok": true,
   "hard_failures": [],
   "warnings": [],
   "checks": [
-    {
-      "name": "site rebuilt this run",
-      "ok": true,
-      "hard": true,
-      "detail": "0 min old, 477 KB",
-      "stage": "site"
-    },
-    {
-      "name": "public page shows no unsettled game",
-      "ok": true,
-      "hard": true,
-      "detail": "no game cards",
-      "stage": "site"
-    },
-    {
-      "name": "site has a freshness strip",
-      "ok": true,
-      "hard": false,
-      "detail": "health strip rendered",
-      "stage": "site"
-    },
     {
       "name": "games.csv refreshed",
       "ok": true,
@@ -46,6 +25,27 @@
       "hard": true,
       "detail": "none blank",
       "stage": "data"
+    },
+    {
+      "name": "site rebuilt this run",
+      "ok": true,
+      "hard": true,
+      "detail": "0 min old, 477 KB",
+      "stage": "site"
+    },
+    {
+      "name": "public page shows no unsettled game",
+      "ok": true,
+      "hard": true,
+      "detail": "no game cards",
+      "stage": "site"
+    },
+    {
+      "name": "site has a freshness strip",
+      "ok": true,
+      "hard": false,
+      "detail": "health strip rendered",
+      "stage": "site"
     }
   ]
 }
