@@ -229,6 +229,10 @@ model saw before the game and how the pick did, market by market.
 </div>
 """
 
+PAUSED_NOTE = ('<div class="wrap"><p class="sub">New results are paused, so the record '
+               'below stops at its last update.</p></div>')
+
+
 DISCLAIMER = """
 <div class="disc">
 <h3>Important notice</h3>
@@ -265,6 +269,7 @@ def build(out="docs/index.html", narrative=None, days=1,
     unsettled game, only the method and the settled record. public=False is
     the private build with the day's picks; it never goes to docs/."""
     from src.core.clock import slate_today
+    from src.core.publishing import prices_published
     today = slate_today().date()
     if not public and Path(out).resolve() == Path("docs/index.html").resolve():
         raise SystemExit("a private build must not be written to docs/index.html")
@@ -293,6 +298,8 @@ def build(out="docs/index.html", narrative=None, days=1,
         if health.get("slate_date") != str(today):
             health = None
 
+    paused = PAUSED_NOTE if public and not prices_published() else ""
+
     page = f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Model HQ | Gooseline Solutions</title>
@@ -301,7 +308,7 @@ def build(out="docs/index.html", narrative=None, days=1,
 <meta name="robots" content="index,follow">
 <style>{nfl.CSS}{SWITCH_CSS}</style>
 <script>{nfl.TABS_JS}{SWITCH_JS}</script></head><body>
-{MASTHEAD}
+{MASTHEAD}{paused}
 <div class="sport"><button id="sw-nfl" onclick="sport('nfl')">NFL</button>
 <button id="sw-mlb" class="on" onclick="sport('mlb')">MLB</button></div>
 <div id="page-nfl" class="page">{nfl_body}</div>

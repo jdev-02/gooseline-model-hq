@@ -61,3 +61,13 @@ def test_public_health_check_fails_on_any_game_card(tmp_path, name):
     rep = hc.Report("site") if name == "healthcheck" else hc.Report()
     hc.stage_site(rep, today, public=True, site=str(page))
     assert not rep.hard_failures
+
+
+@pytest.mark.parametrize("on", [True, False])
+def test_public_page_says_when_the_record_is_paused(tmp_path, monkeypatch, on):
+    from src.core import publishing
+    monkeypatch.setattr(publishing, "prices_published", lambda *a: on)
+    monkeypatch.chdir(ROOT)
+    out = tmp_path / "index.html"
+    site_build.build(str(out), skip_nfl=True)
+    assert (site_build.PAUSED_NOTE in out.read_text(encoding="utf-8")) is (not on)

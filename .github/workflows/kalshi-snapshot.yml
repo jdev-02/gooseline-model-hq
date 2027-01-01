@@ -1,8 +1,8 @@
 name: kalshi-snapshot
 
-# Logs NFL + MLB Kalshi prices every ~30 min, 10:00-24:00 ET, and commits the
-# sqlite log back to main so a laptop that is often offline still has a
-# continuous price history to pull.
+# Logs NFL + MLB Kalshi prices every ~30 min, 10:00-24:00 ET. Each snapshot is
+# saved to the private data repo (DATA_REPO_TOKEN: contents write on it only).
+# It is also committed here when publishing.json says so.
 #
 # 2026-10-19 to 2026-11-12: data/kalshi_prices.db passed GitHub's 100 MB
 # per-file limit and every push was rejected (GH001), so 24 days of snapshots
@@ -33,10 +33,42 @@ jobs:
         with:
           python-version: "3.11"
       - run: uv sync --no-dev
-      - run: uv run python ops/kalshi_snapshot.py --db data/kalshi_prices.db
+      - name: private data repo
+        id: data_repo
+        continue-on-error: true
+        timeout-minutes: 2
+        uses: actions/checkout@v4
+        with:
+          repository: jdev-02/gooseline-model-hq-data
+          token: ${{ secrets.DATA_REPO_TOKEN }}
+          path: data-private
+      - name: publishing setting
+        id: setting
+        run: |
+          on=$(uv run python -c "from src.core.publishing import prices_published as p; print(str(p()).lower())")
+          echo "publish=$on" >> "$GITHUB_OUTPUT"
+      - id: snapshot
+        run: uv run python ops/kalshi_snapshot.py --db data/kalshi_prices.db --private-dir data-private
       - name: rotate finished weeks into the archive
+        if: steps.setting.outputs.publish == 'true'
         run: uv run python -m src.core.kalshi_archive rotate --db data/kalshi_prices.db
+      - name: save to the private data repo
+        id: data_save
+        if: steps.data_repo.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 3
+        run: |
+          uv run python -m src.core.kalshi_archive rotate --db data-private/kalshi_prices.db --archive data-private/kalshi_archive
+          cd data-private
+          git config user.name "model-hq-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet && exit 0
+          git commit -qm "snapshot $(date -u +%Y-%m-%dT%H:%MZ)"
+          git pull -q --rebase origin main
+          git push -q origin HEAD:main
       - name: commit
+        if: steps.setting.outputs.publish == 'true'
         run: |
           git config user.name "model-hq-bot"
           git config user.email "actions@users.noreply.github.com"
@@ -44,5 +76,12 @@ jobs:
           [ -d data/kalshi_archive ] && git add data/kalshi_archive
           git diff --cached --quiet && exit 0
           git commit -m "data(kalshi): snapshot $(date -u +%Y-%m-%dT%H:%MZ)"
-          git pull --rebase origin main
-          git push origin HEAD:main
+          git pull --rebase origin "$GITHUB_REF_NAME"
+          # the setting may have changed since this run was queued
+          uv run python -c "import sys; from src.core.publishing import prices_published as p; sys.exit(0 if p() else 1)" || exit 0
+          git push origin "HEAD:$GITHUB_REF_NAME"
+      - name: fail if the private save failed
+        if: steps.data_repo.outcome != 'success' || steps.data_save.outcome == 'failure' || steps.snapshot.outputs.private_saved != 'true'
+        run: |
+          echo "::error::the private data repo was not updated (check DATA_REPO_TOKEN)"
+          exit 1

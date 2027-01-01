@@ -34,3 +34,6 @@ Thumbs.db
 # Local-only records stay out of the repo.
 # They live outside this repo.
 data/mlb/bets/
+
+# checkout of the private data repo (snapshot workflow)
+data-private/
