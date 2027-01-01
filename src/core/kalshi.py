@@ -81,9 +81,7 @@ def fetch_series_markets(session, series_ticker, status="open"):
             return markets
 
 
-def snapshot(db_path, series_list):
-    ts = datetime.now(timezone.utc).isoformat(timespec="seconds")
-    session = requests.Session()
+def _open_snapshots(db_path):
     con = sqlite3.connect(db_path)
     con.executescript(SCHEMA)
     for col in ("yes_sub_title TEXT", "floor_strike TEXT"):
@@ -91,6 +89,29 @@ def snapshot(db_path, series_list):
             con.execute(f"ALTER TABLE snapshots ADD COLUMN {col}")
         except sqlite3.OperationalError:
             pass
+    return con
+
+
+def append_snapshots(src, dst):
+    """Add every row of src's snapshots table to dst's."""
+    s = sqlite3.connect(src)
+    cur = s.execute("SELECT * FROM snapshots")
+    cols = [d[0] for d in cur.description]
+    rows = cur.fetchall()
+    s.close()
+    con = _open_snapshots(dst)
+    try:
+        con.executemany(f"INSERT INTO snapshots ({', '.join(cols)}) "
+                        f"VALUES ({', '.join('?' * len(cols))})", rows)
+        con.commit()
+    finally:
+        con.close()
+
+
+def snapshot(db_path, series_list):
+    ts = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    session = requests.Session()
+    con = _open_snapshots(db_path)
     total = 0
     for series in series_list:
         try:
